@@ -533,7 +533,7 @@ public partial class MainWindow : Window
         }
 
         if (map.Success && map.ExternalIp is { } ext)
-            _share.Add(Address("Internet", ext, port, "Works for friends anywhere. Ports were opened with UPnP."));
+            _share.Add(Address("Internet", ext, port, host.Password, "Works for friends anywhere. Ports were opened with UPnP."));
         else
             _share.Add(new ProblemEntry("Internet", "not available", map.Message,
                 $"Fix: use the join code above, or all of you join the same Radmin VPN network (free) and use the VPN " +
@@ -541,16 +541,16 @@ public partial class MainWindow : Window
 
         var locals = LocalAddresses.Get();
         foreach (var vpn in locals.Where(a => a.Kind == AddressKind.Vpn))
-            _share.Add(Address(vpn.Label, vpn.Ip, port, "For friends in the same VPN network."));
+            _share.Add(Address(vpn.Label, vpn.Ip, port, host.Password, "For friends in the same VPN network."));
         foreach (var lan in locals.Where(a => a.Kind == AddressKind.Lan))
-            _share.Add(Address(lan.Label, lan.Ip, port, "Only for people on your own Wi-Fi or LAN."));
+            _share.Add(Address(lan.Label, lan.Ip, port, host.Password, "Only for people on your own Wi-Fi or LAN."));
 
         PasswordNote.Visibility = host.Password.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        PasswordNote.Text = $"Password: {host.Password}. It's in the invite text, but not in the links, so send it with them.";
+        PasswordNote.Text = $"Password: {host.Password}. It's already in the links and the invite text; friends who type the address by hand need it.";
     }
 
-    private static AddressEntry Address(string label, IPAddress ip, int port, string note) =>
-        new(label, $"{ip}:{port}", LocalAddresses.ShareLink(ip, port), note);
+    private static AddressEntry Address(string label, IPAddress ip, int port, string password, string note) =>
+        new(label, $"{ip}:{port}", LocalAddresses.ShareLink(ip, port, password), note);
 
     // ---------- joining ----------
 
@@ -796,7 +796,7 @@ public partial class MainWindow : Window
     }
 
     private void JoinSelf_Click(object sender, RoutedEventArgs e) =>
-        OpenShell(LocalAddresses.CmLink(IPAddress.Loopback, _saved.Host.HttpPort));
+        OpenShell(LocalAddresses.CmLink(IPAddress.Loopback, _saved.Host.HttpPort, _saved.Host.Password));
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {

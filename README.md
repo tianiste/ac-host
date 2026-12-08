@@ -162,7 +162,8 @@ still works, but friends using the internet link may not get through.
 **Stop** closes the server and the tunnel, and removes the ports AC Host opened.
 
 **Is my password in the link?**
-No. The password is in the **Copy invite** text, not in the links. Send it along with the link.
+Yes. Links fill the password in for your friends, so anyone you send a link to can join. It is
+also in the **Copy invite** text, for friends who type the address by hand or use the join code.
 
 **What is CGNAT?**
 Some internet providers share one public address between many customers. Then nobody outside can
