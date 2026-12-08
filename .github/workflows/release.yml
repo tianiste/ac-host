@@ -1,0 +1,70 @@
+name: build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version from tag
+        id: ver
+        shell: pwsh
+        run: |
+          $proj = [xml](Get-Content src/AcHost/AcHost.csproj)
+          $version = ($proj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME.TrimStart('v')
+            if ($tag -ne $version) {
+              Write-Error "Tag v$tag does not match <Version>$version</Version> in AcHost.csproj"
+              exit 1
+            }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Publish single-file exe
+        run: dotnet publish src/AcHost -p:PublishProfile=win-x64
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash publish/AcHost.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  AcHost.exe" | Set-Content publish/AcHost.exe.sha256 -Encoding ascii
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AcHost-${{ steps.ver.outputs.version }}-win-x64
+          path: |
+            publish/AcHost.exe
+            publish/AcHost.exe.sha256
+
+      - name: Create release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          ## Install
+
+          1. Download **AcHost.exe** below.
+          2. Put it anywhere (Desktop is fine) and double-click it. Nothing to install.
+          3. If Windows SmartScreen says "Windows protected your PC", click **More info** then **Run anyway**. The exe is not code-signed.
+
+          Needs Assetto Corsa with Content Manager. Friends run the same exe, switch to **JOIN** and paste your code.
+          "@
+          gh release create $env:GITHUB_REF_NAME publish/AcHost.exe publish/AcHost.exe.sha256 `
+            --title "AC Host $env:GITHUB_REF_NAME" --notes $notes --generate-notes
