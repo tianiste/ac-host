@@ -4,6 +4,33 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-08: Built-in tunnel for closed ports: embedded ZeroTier (libzt) spike
+
+- **Context:** Hosting must work even when the host's ports are closed (no UPnP, CGNAT), like
+  Hamachi but built into the app. Friends then run AC Host in Join mode, which forwards
+  `127.0.0.1:9600/8081` through the tunnel to the host's server.
+- **Options:**
+  1. WebRTC tunnel (SIPSorcery): needs a code-exchange server (Cloudflare Worker) and optionally a relay.
+  2. Embedded ZeroTier (libzt, ad-hoc network): no server, no accounts. ZeroTier's public roots find
+     peers and relay traffic when a direct path is impossible.
+  3. Automate the installed ZeroTier app: needs an install, admin rights and a ZeroTier account.
+- **License:** libzt is BSL 1.1. The grant forbids only selling hosted ZeroTier services and
+  closed-source commercial derivative works. AC Host is open source and free, so it's allowed.
+- **Spike result** (`spikes/zerotier`, two nodes on the owner's PC, NuGet `ZeroTier.Sockets` 1.8.4):
+  - Node online in about 5 s, ad-hoc network joined right after, TCP connect 0.4 s.
+  - Through the relay (first ~15 s): ~34 ms RTT median, 0 loss.
+  - After the direct path took over: **0.11 ms** RTT median, 0 of 2,767 UDP datagrams lost.
+    libzt itself adds no meaningful latency.
+  - The C# wrapper is broken: `Send` and `Receive` ignore `size` and don't pin buffers, which
+    corrupts memory. Workaround verified: P/Invoke the native `CSharp_zts_bsd_*` functions directly.
+    Its readiness check never fires on ad-hoc networks, and the shipped source doesn't match the DLL.
+- **Recommended:** Option 2. Use the NuGet package only for the native `libzt.dll` and `Node`, and
+  write a small P/Invoke socket layer of our own (socket/bind/listen/accept/connect/send/recv/
+  sendto/recvfrom/close).
+- **Chosen by the owner:** pending (spike done 2026-12-08).
+- **Not verified yet:** NAT traversal between two different networks, including a host behind
+  CGNAT. Next test: the owner and a friend on another network run the spike or the first Join build.
+
 ## 2026-12-08: Server content via a junction to the game's content folder
 
 - **Context:** AssettoServer reads `content/cars` and `content/tracks` next to its executable,
