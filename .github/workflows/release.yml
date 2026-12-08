@@ -24,8 +24,9 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          $proj = [xml](Get-Content src/AcHost/AcHost.csproj)
-          $version = ($proj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+          $m = Select-String -Path src/AcHost/AcHost.csproj -Pattern '<Version>([^<]+)</Version>' | Select-Object -First 1
+          if (-not $m) { Write-Error 'No <Version> in AcHost.csproj'; exit 1 }
+          $version = $m.Matches[0].Groups[1].Value
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $tag = $env:GITHUB_REF_NAME.TrimStart('v')
             if ($tag -ne $version) {
