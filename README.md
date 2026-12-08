@@ -1,3 +1,5 @@
+<img src="branding/icon-256.png" alt="AC Host icon" width="96" align="right">
+
 # AC Host
 
 Host an Assetto Corsa server for your friends in one click. No port forwarding, no ini files.
