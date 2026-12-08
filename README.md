@@ -14,6 +14,7 @@ router's ports are closed. AC Host is for the original Assetto Corsa with Conten
 - [Install](#install)
 - [Host a server in 3 steps](#host-a-server-in-3-steps)
 - [Join a friend in 3 steps](#join-a-friend-in-3-steps)
+- [Friends and invites](#friends-and-invites)
 - [How it works](#how-it-works)
 - [When friends can't connect](#when-friends-cant-connect)
 - [FAQ](#faq)
@@ -77,6 +78,22 @@ You need Content Manager and the same cars and track as the host.
 
 Keep AC Host open while you play. The host's server shows up on your PC as `127.0.0.1`.
 Joining changes nothing on your router or firewall.
+
+## Friends and invites
+
+After someone joins your server with your join code (or you join theirs), AC Host offers to add
+them as a friend. Once you've both added each other, press **Friends** at the top to:
+
+- see who's **online** (green) and who's **hosting** (yellow),
+- **Invite** an online friend to the server you're hosting. It pops up on their screen with a
+  **Join** button.
+- **Join** a friend who's hosting, in one click, without asking for their code.
+
+![Friends list](docs/images/friends.png)
+
+There's no account or login. Friends show with their Assetto Corsa online name, and are
+remembered on your PC. Invites only reach friends who have AC Host open. Tick **Keep running in
+the tray** in the Friends panel so you can be invited even with the window closed.
 
 ## How it works
 
@@ -157,6 +174,8 @@ your friends in.
 - Friends need the same cars and tracks; missing mods are not downloaded for them.
 - Ports are fixed at `9600` and `8081`.
 - The tunnel has not been tested across many different networks yet.
+- Invites only reach friends who have AC Host open (window or tray); they are not saved for later.
+- Your friends list lives on your PC. A new PC starts with an empty list and a new join code.
 - If AC Host crashes, the server and router ports stay open until the next Start.
 
 The full list is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).

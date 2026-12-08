@@ -4,6 +4,30 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-08: Friends and invites without accounts, peer-to-peer over the tunnel
+
+- **Context:** The owner wants to add friends and send them invites, with no login, showing the
+  same name as in Steam / Assetto Corsa.
+- **Options presented:** (1) peer-to-peer over the built-in tunnel: no server, but the friend must
+  have AC Host open; (2) a small invite mailbox service (e.g. a Cloudflare Worker): invites wait
+  for offline friends, but needs hosting and a deploy.
+- **Chosen by the owner:** Option 1; friends are added after playing together (no separate friend
+  code step); staying in the tray is an opt-in setting, off by default.
+- **Identity:** A friend is their ZeroTier node id (the join code), which is permanent per install
+  and authenticated by ZeroTier. Names are not unique, so they are only shown, never used as the
+  address. The name is read from `Documents\Assetto Corsa\cfg\race.ini` `[REMOTE] NAME` (AC's online
+  name), then `[CAR_0] DRIVER_NAME`, then the `PersonaName` of the most recent user in Steam's
+  `config\loginusers.vdf`; keys checked on the owner's install.
+- **Protocol (`Tunnel/FriendLink.cs`):** JSON datagrams on tunnel UDP port 9613 (inside the ad-hoc
+  range): `hello` every 20 s to each friend (with what we host), answered only by people who have
+  us in their own list, so "online" implies both added each other; `hi` after joining someone's
+  server and `invite`, both repeated every 1.5 s until acknowledged, because the first datagram to
+  a new peer is often dropped while ZeroTier finds the path; `bye` on exit. The sender is taken
+  from the 6PLANE source address, never from the message.
+- **Other changes:** the tunnel node now starts when the app opens (needed for presence); only one
+  AC Host runs per Windows user (a second start brings the first window up), because two processes
+  can't share the node identity; Windows Forms is referenced for the tray icon only.
+
 ## 2026-12-08: UI follows the owner's "interface_redesign" mockup
 
 - **Context:** The owner provided an HTML/Tailwind mockup ("AC Host, 90s Touge Drift Edition").
