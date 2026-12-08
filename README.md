@@ -4,6 +4,15 @@ Host an Assetto Corsa server for your friends in one click, even when your route
 Pick a track and cars, press **Start**, and send your friends the join code or a link. Built for the
 original Assetto Corsa with Content Manager.
 
+## Install
+
+1. Download **AcHost.exe** from the [latest release](https://github.com/tianiste/ac-host/releases/latest).
+2. Put it anywhere and double-click it. There is no installer and nothing else to install.
+3. If Windows SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**
+   (the exe is not code-signed).
+
+Your friends download the same exe to join.
+
 ## Hosting
 
 - Finds your Assetto Corsa install through Steam and lists your cars and tracks (mods included).
@@ -44,6 +53,19 @@ Release build (one self-contained `publish\AcHost.exe`; nothing else to install)
 ```powershell
 dotnet publish src/AcHost -p:PublishProfile=win-x64
 ```
+
+### Releasing
+
+CI builds the exe on every push. To publish a release, set `<Version>` in
+`src/AcHost/AcHost.csproj`, commit, then push a matching tag:
+
+```powershell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The workflow checks that the tag matches `<Version>`, builds `AcHost.exe` and attaches it with a
+SHA-256 checksum to a new GitHub release.
 
 See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for what it doesn't do yet, and
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components.
