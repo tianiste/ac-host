@@ -154,7 +154,7 @@
 
                     <!-- Left rail: Setup (host) -->
                     <Border x:Name="SetupCard" Style="{StaticResource Card}">
-                        <DockPanel x:Name="SetupPanel">
+                        <DockPanel x:Name="SetupPanel" Style="{StaticResource LockablePanel}">
                             <StackPanel DockPanel.Dock="Top">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal">
