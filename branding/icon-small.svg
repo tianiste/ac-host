@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>AC Host</title>
+<rect x="0" y="0" width="256" height="256" rx="40" fill="#161A21"/>
+<g transform="translate(128,128) scale(1) translate(-128,-145)">
+<path fill="#F59E0B" d="M6 176 C 110 178 200 174 250 124 C 242 176 170 204 6 204 Z"/>
+<g stroke="#161A21" stroke-width="12" stroke-linejoin="round" paint-order="stroke" fill="#F5F6F8">
+<path fill-rule="evenodd" d="M18 150 L16 136 L22 128 L104 118 L136 91 L178 91 L220 115 L236 117 L240 128 L236 150 L216 150 A24 24 0 0 0 168 150 L86 150 A24 24 0 0 0 38 150 Z"/><circle cx="62" cy="150" r="18"/><circle cx="192" cy="150" r="18"/></g>
+</g></svg>

@@ -11,6 +11,7 @@
     <Version>0.2.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationIcon>Assets\AcHost.ico</ApplicationIcon>
     <!-- ZeroTier.Sockets lists its native libzt.dll as a .NET reference; harmless, so keep it quiet -->
     <MSBuildWarningsAsMessages>MSB3246</MSBuildWarningsAsMessages>
     <!-- Pinned AssettoServer release the app downloads; see docs/decisions.md -->
@@ -27,6 +28,8 @@
   <ItemGroup>
     <!-- Fonts from the interface redesign (OFL / Apache 2.0, licenses next to them) -->
     <Resource Include="Fonts\*.ttf;Fonts\*.otf;Fonts\*.txt" />
+    <!-- App icon (sources in branding/) -->
+    <Resource Include="Assets\AcHost.ico;Assets\logo-128.png" />
   </ItemGroup>
 
   <ItemGroup>
