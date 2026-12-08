@@ -29,6 +29,9 @@ router's ports are closed. AC Host is for the original Assetto Corsa with Conten
 3. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
    This happens because the exe is not code-signed.
 
+AC Host uses the [SignPath Foundation](https://signpath.org) for free code signing of its releases
+(application in progress). See the [Code signing policy](CODE_SIGNING_POLICY.md).
+
 Your friends download the same exe to join. To remove AC Host completely, see the uninstall
 steps in the [code signing policy](CODE_SIGNING_POLICY.md#changes-to-your-pc-and-how-to-remove-them).
 
