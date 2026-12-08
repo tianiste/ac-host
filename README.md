@@ -20,6 +20,7 @@ router's ports are closed. AC Host is for the original Assetto Corsa with Conten
 - [FAQ](#faq)
 - [Limitations](#limitations)
 - [Build](#build)
+- [License and code signing](#license-and-code-signing)
 
 ## Install
 
@@ -28,7 +29,8 @@ router's ports are closed. AC Host is for the original Assetto Corsa with Conten
 3. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
    This happens because the exe is not code-signed.
 
-Your friends download the same exe to join.
+Your friends download the same exe to join. To remove AC Host completely, see the uninstall
+steps in the [code signing policy](CODE_SIGNING_POLICY.md#changes-to-your-pc-and-how-to-remove-them).
 
 ## Host a server in 3 steps
 
@@ -205,6 +207,12 @@ git push origin v0.2.0
 ```
 
 The workflow checks that the tag matches `<Version>`, builds `AcHost.exe` and attaches it with a
-SHA-256 checksum to a new GitHub release.
+SHA-256 checksum to a new GitHub release. When SignPath signing is set up (the
+`SIGNPATH_API_TOKEN` secret exists), the exe is signed before it is attached; each release then
+waits for the signing request to be approved on SignPath.
 
-See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components.
+## License and code signing
+
+AC Host is [MIT licensed](LICENSE). Bundled components and their licenses are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). How releases are built and signed, and what
+AC Host sends over the network, is in the [Code signing policy](CODE_SIGNING_POLICY.md).
