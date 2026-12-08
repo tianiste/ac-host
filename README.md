@@ -181,7 +181,8 @@ your friends in.
 - The tunnel has not been tested across many different networks yet.
 - Invites only reach friends who have AC Host open (window or tray); they are not saved for later.
 - Your friends list lives on your PC. A new PC starts with an empty list and a new join code.
-- If AC Host crashes, the server and router ports stay open until the next Start.
+- If AC Host crashes, the server stops with it, but on routers that only allow permanent UPnP
+  mappings the ports stay open until AC Host is started again.
 
 The full list is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 

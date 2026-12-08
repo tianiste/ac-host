@@ -4,6 +4,22 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-08: Clean up after a crash
+
+- **Context:** If AC Host crashed or was killed, AssettoServer kept running and the UPnP mappings
+  stayed on the router until the next Start.
+- **Chosen by the owner:** Clean up however AC Host exits (implementation detail, no options presented).
+- **Server:** `Server/KillOnExitJob.cs` puts AssettoServer in a Windows job object with
+  `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`; Windows kills it when our process ends. Verified with a
+  `FailFast` parent: the child dies with the job and survives without it. `KillLeftovers` stays
+  as a fallback.
+- **Router:** UPnP and NAT-PMP mappings are leased for 1 hour and renewed every 30 minutes
+  (before, NAT-PMP mappings silently expired after 2 hours). Routers that refuse leases get a
+  permanent mapping. Open mappings are listed in `%LOCALAPPDATA%\AcHost\portmaps.json`; the next
+  launch removes the ones still carrying our "AC Host" description.
+- **Unhandled errors:** `App` saves a crash log to `%LOCALAPPDATA%\AcHost\logs`, stops the server,
+  releases the ports, tells the user and exits. Unobserved task exceptions are logged only.
+
 ## 2026-12-08: MIT license and SignPath Foundation code signing
 
 - **Context:** SmartScreen warns on the unsigned exe. Options presented: Microsoft Store (MSIX),
