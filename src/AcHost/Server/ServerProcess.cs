@@ -33,6 +33,9 @@ public sealed partial class ServerProcess : IDisposable
         p.ErrorDataReceived += (_, e) => { if (e.Data is { } line) Output?.Invoke(StripAnsi(line)); };
         p.Exited += (_, _) => Exited?.Invoke(SafeExitCode(p));
         p.Start();
+        // Tie the server's life to ours, so a crash of AC Host can't leave it running.
+        if (!KillOnExitJob.Add(p))
+            Output?.Invoke("Note: the server could not be tied to AC Host; if AC Host crashes, it may keep running.");
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();
         _process = p;
@@ -55,7 +58,8 @@ public sealed partial class ServerProcess : IDisposable
         p.Dispose();
     }
 
-    /// <summary>A server left over from a crashed session would keep the ports busy.</summary>
+    /// <summary>A server left over from a crashed session would keep the ports busy.
+    /// Rare since servers run in <see cref="KillOnExitJob"/>, but kept as a fallback.</summary>
     private static void KillLeftovers()
     {
         foreach (var p in Process.GetProcessesByName("AssettoServer"))

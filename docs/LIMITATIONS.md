@@ -16,7 +16,8 @@ limitation when it is found; remove it when it is fixed.
 | No automatic download of missing mod cars or tracks | Friends must already have the same mods | Needs `cm_content/content.json` with download URLs | 2026-12-08 |
 | No public IP shown when UPnP fails | People who forward ports by hand must look up their IP themselves | Would need an external IP lookup service | 2026-12-08 |
 | Practice session only | No qualifying or race sessions | v1 scope | 2026-12-08 |
-| If AC Host crashes, the server keeps running and the router ports stay open | Ports stay busy until the next Start (which stops the old server) | No job object or crash cleanup yet | 2026-12-08 |
+| After a crash, router ports can stay open on routers that refuse UPnP leases | Those routers keep the mapping until AC Host is launched again, which removes it (the server itself always stops with AC Host) | Such routers only accept permanent mappings (UPnP error 725) | 2026-12-08 |
+| UPnP lease renewal and leftover cleanup not yet tested on a real router | A router that rejects leases in an unexpected way could fail to map | Needs a test on a few routers | 2026-12-08 |
 | The ZeroTier C# wrapper (1.8.4) is buggy and unmaintained | We use only its Node class and native DLL; sockets are our own P/Invoke | See spikes/zerotier | 2026-12-08 |
 | Release exe is 66 MB | Larger download | Self-contained .NET + WPF so friends need nothing installed | 2026-12-08 |
 | Windows only | | WPF | 2026-12-08 |

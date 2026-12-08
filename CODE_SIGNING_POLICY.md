@@ -37,11 +37,13 @@ the features you use:
 ## Changes to your PC and how to remove them
 
 - **Files:** everything AC Host writes is in `%LOCALAPPDATA%\AcHost` (settings, the downloaded
-  server, the tunnel identity). Nothing is written to the Assetto Corsa folder; the server only
+  server, the tunnel identity, crash logs in `logs`). Nothing is written to the Assetto Corsa folder; the server only
   links to its `content` folder.
 - **Firewall:** the first **Start** adds an inbound Windows Firewall rule named
   `AC Host - AssettoServer`, after Windows asks for permission.
 - **Router:** port mappings made with UPnP are removed when you press **Stop** or close AC Host.
+  They are leased for one hour and renewed while hosting, so after a crash they expire on their
+  own; on routers that only allow permanent mappings, the next launch of AC Host removes them.
 
 To uninstall: close AC Host (also from the tray, if you use it), delete `AcHost.exe` and the
 `%LOCALAPPDATA%\AcHost` folder, and remove the firewall rule from an administrator prompt:

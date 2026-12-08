@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         };
         _server.Output += line => Dispatcher.BeginInvoke(() => AppendLog(line, fromServer: true));
         _server.Exited += code => Dispatcher.BeginInvoke(() => OnServerExited(code));
+        _ports.Log += line => Dispatcher.BeginInvoke(() => AppendLog(line));
         _joinTimer.Tick += async (_, _) => await JoinTickAsync();
     }
 
@@ -81,6 +82,7 @@ public partial class MainWindow : Window
         ApplyMode();
         UpdateTray();
         _ = StartFriendsAsync();
+        _ = _ports.CleanUpLeftoversAsync(TimeSpan.FromSeconds(6));
 
         var acPath = AcInstall.IsAcFolder(_saved.AcPath) ? _saved.AcPath : AcInstall.Find();
         if (acPath is null)
@@ -109,8 +111,27 @@ public partial class MainWindow : Window
             }).Wait(TimeSpan.FromSeconds(5));
         }
         catch (Exception) { }
+        _ports.Dispose();
         _tray?.Dispose();
         ZtService.Shutdown();
+    }
+
+    /// <summary>
+    /// Last-chance cleanup when AC Host is about to die from an unhandled error: stop the server
+    /// and release the router ports. Must not throw and must not need the UI thread.
+    /// </summary>
+    internal void EmergencyCleanup()
+    {
+        try { _server.Stop(); } catch (Exception) { }
+        try
+        {
+            Task.Run(async () =>
+            {
+                try { _friendLink?.Dispose(); } catch (Exception) { } // tells friends we went offline
+                await _ports.UnmapAsync();
+            }).Wait(TimeSpan.FromSeconds(4));
+        }
+        catch (Exception) { }
     }
 
     // ---------- content ----------
