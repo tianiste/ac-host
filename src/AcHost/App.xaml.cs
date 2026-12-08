@@ -13,6 +13,9 @@ public partial class App : Application
     private const string ShowEventName = @"Local\AcHost.Show";
     private Mutex? _mutex;
     private EventWaitHandle? _showEvent;
+    // Kept here because Application.MainWindow may only be read on the UI thread,
+    // and a crash can come from any thread.
+    private MainWindow? _window;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -41,6 +44,7 @@ public partial class App : Application
         {
             var window = new MainWindow();
             MainWindow = window;
+            _window = window;
             window.Show();
         }
 
@@ -68,7 +72,7 @@ public partial class App : Application
     {
         if (Interlocked.Exchange(ref _crashing, 1) != 0) return;
         var logPath = WriteCrashLog(ex, fatal: true);
-        (MainWindow as MainWindow)?.EmergencyCleanup();
+        _window?.EmergencyCleanup();
         if (showMessage)
         {
             var where = logPath is null ? "" : $"\n\nDetails were saved to:\n{logPath}";
