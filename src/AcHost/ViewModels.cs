@@ -13,6 +13,7 @@ public sealed class CarItem : INotifyPropertyChanged
     public CarInfo Car { get; }
     public string Id => Car.Id;
     public string Name => Car.Name;
+    public string? Preview => Car.Preview;
 
     public bool IsSelected
     {

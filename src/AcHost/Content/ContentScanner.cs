@@ -5,12 +5,21 @@ namespace AcHost.Content;
 
 public sealed record CarInfo(string Id, string Name, IReadOnlyList<string> Skins)
 {
+    /// <summary>Full path of a skin's preview.jpg, or null when no skin has one.</summary>
+    public string? Preview { get; init; }
+
     public override string ToString() => Name;
 }
 
 /// <summary>A track, or one layout of a track. Layout is empty for single-layout tracks.</summary>
 public sealed record TrackInfo(string Id, string Layout, string Name, int? Pitboxes)
 {
+    /// <summary>Full path of the layout's preview.png (a photo of the track), or null.</summary>
+    public string? Preview { get; init; }
+    /// <summary>Full path of the layout's outline.png (the track map), or null.</summary>
+    public string? Outline { get; init; }
+    public string PitsText => Pitboxes is { } p ? $"{p} pits" : "";
+
     public override string ToString() => Pitboxes is { } p ? $"{Name}  ({p} pits)" : Name;
 }
 
@@ -34,7 +43,8 @@ public static class ContentScanner
                 ? Directory.EnumerateDirectories(skinsDir).Select(Path.GetFileName).OfType<string>().ToList()
                 : new List<string>();
             var name = ReadString(Path.Combine(dir, "ui", "ui_car.json"), "name") ?? id;
-            cars.Add(new CarInfo(id, name, skins));
+            var preview = skins.Select(skin => Path.Combine(skinsDir, skin, "preview.jpg")).FirstOrDefault(File.Exists);
+            cars.Add(new CarInfo(id, name, skins) { Preview = preview });
         }
         return cars.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -70,8 +80,15 @@ public static class ContentScanner
         var fallback = layout == "" ? id : $"{id} ({layout})";
         var name = ReadString(file, "name") ?? fallback;
         int? pits = int.TryParse(ReadString(file, "pitboxes"), out var p) && p > 0 ? p : null;
-        return new TrackInfo(id, layout, name, pits);
+        var ui = Path.GetDirectoryName(file)!;
+        return new TrackInfo(id, layout, name, pits)
+        {
+            Preview = ExistingOrNull(Path.Combine(ui, "preview.png")),
+            Outline = ExistingOrNull(Path.Combine(ui, "outline.png")),
+        };
     }
+
+    private static string? ExistingOrNull(string path) => File.Exists(path) ? path : null;
 
     /// <summary>Reads one top-level property as text. Kunos/mod ui files are often slightly malformed.</summary>
     private static string? ReadString(string file, string property)

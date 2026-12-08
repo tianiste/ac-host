@@ -444,13 +444,14 @@
                             <ToggleButton Style="{StaticResource ComboToggle}" Focusable="False"
                                           IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
                             <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" Margin="12,8,36,8"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                               IsHitTestVisible="False" VerticalAlignment="Center"
                                               TextElement.Foreground="{StaticResource OnSurface}"/>
                             <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True"
                                    Focusable="False" PopupAnimation="Fade">
                                 <Border Background="{StaticResource SurfLowest}" BorderBrush="{StaticResource OutlineVariant}"
                                         BorderThickness="1" CornerRadius="3" Margin="0,4,0,0"
-                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="360">
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="440">
                                     <ScrollViewer>
                                         <ItemsPresenter/>
                                     </ScrollViewer>
