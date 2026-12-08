@@ -9,10 +9,15 @@ on:
 
 permissions:
   contents: write
+  actions: read # SignPath reads the unsigned build artifact
 
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # Releases are signed through SignPath Foundation once the token secret is set
+      # (see CODE_SIGNING_POLICY.md). Without it, releases stay unsigned as before.
+      SIGN: ${{ github.ref_type == 'tag' && secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -39,13 +44,48 @@ jobs:
       - name: Publish single-file exe
         run: dotnet publish src/AcHost -p:PublishProfile=win-x64
 
+      # ---------- signing (tags only, when configured) ----------
+
+      - name: Upload unsigned exe for signing
+        id: unsigned
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: AcHost-${{ steps.ver.outputs.version }}-unsigned
+          path: publish/AcHost.exe
+
+      - name: Sign with SignPath
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'ac-host' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # Each release is approved by hand on SignPath; give that time.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+
+      - name: Use signed exe
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item signed/AcHost.exe publish/AcHost.exe -Force
+          $sig = Get-AuthenticodeSignature publish/AcHost.exe
+          if ($sig.Status -ne 'Valid') { Write-Error "Signed exe has signature status $($sig.Status)"; exit 1 }
+          "Signed by: $($sig.SignerCertificate.Subject)"
+
+      # ---------- publish ----------
+
       - name: Checksum
         shell: pwsh
         run: |
           $hash = (Get-FileHash publish/AcHost.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  AcHost.exe" | Set-Content publish/AcHost.exe.sha256 -Encoding ascii
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: AcHost-${{ steps.ver.outputs.version }}-win-x64
           path: |
@@ -58,14 +98,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $repo = "https://github.com/$env:GITHUB_REPOSITORY/blob/$env:GITHUB_REF_NAME"
+          if ($env:SIGN -eq 'true') {
+            $smartscreen = "If Windows SmartScreen still warns (new versions can take a while to build reputation), click **More info** then **Run anyway**."
+            $signing = "Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). [Code signing policy]($repo/CODE_SIGNING_POLICY.md)"
+          } else {
+            $smartscreen = "If Windows SmartScreen says ""Windows protected your PC"", click **More info** then **Run anyway**. This build is not code-signed."
+            $signing = "[Code signing policy]($repo/CODE_SIGNING_POLICY.md)"
+          }
           $notes = @"
           ## Install
 
           1. Download **AcHost.exe** below.
           2. Put it anywhere (Desktop is fine) and double-click it. Nothing to install.
-          3. If Windows SmartScreen says "Windows protected your PC", click **More info** then **Run anyway**. The exe is not code-signed.
+          3. $smartscreen
 
           Needs Assetto Corsa with Content Manager. Friends run the same exe, switch to **JOIN** and paste your code.
+
+          $signing
           "@
           gh release create $env:GITHUB_REF_NAME publish/AcHost.exe publish/AcHost.exe.sha256 `
             --title "AC Host $env:GITHUB_REF_NAME" --notes $notes --generate-notes

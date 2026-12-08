@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artifact configuration to paste into the SignPath project (slug: ac-host).
+     GitHub Actions uploads the unsigned build as a ZIP, so the root is a zip-file holding AcHost.exe. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="AcHost.exe" product-name="AcHost">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
