@@ -1,44 +1,163 @@
 # AC Host
 
-Host an Assetto Corsa server for your friends in one click, even when your router's ports are closed.
-Pick a track and cars, press **Start**, and send your friends the join code or a link. Built for the
-original Assetto Corsa with Content Manager.
+Host an Assetto Corsa server for your friends in one click. No port forwarding, no ini files.
+
+Pick a track and cars, press **Start**, and send your friends a join code. It works even when your
+router's ports are closed. AC Host is for the original Assetto Corsa with Content Manager, on Windows.
+
+![AC Host, ready to host](docs/images/host-offline.png)
+
+## Contents
+
+- [Install](#install)
+- [Host a server in 3 steps](#host-a-server-in-3-steps)
+- [Join a friend in 3 steps](#join-a-friend-in-3-steps)
+- [How it works](#how-it-works)
+- [When friends can't connect](#when-friends-cant-connect)
+- [FAQ](#faq)
+- [Limitations](#limitations)
+- [Build](#build)
 
 ## Install
 
 1. Download **AcHost.exe** from the [latest release](https://github.com/tianiste/ac-host/releases/latest).
 2. Put it anywhere and double-click it. There is no installer and nothing else to install.
-3. If Windows SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**
-   (the exe is not code-signed).
+3. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+   This happens because the exe is not code-signed.
 
 Your friends download the same exe to join.
 
-## Hosting
+## Host a server in 3 steps
 
-- Finds your Assetto Corsa install through Steam and lists your cars and tracks (mods included).
-- Downloads [AssettoServer](https://github.com/compujuckel/AssettoServer) on first use into
-  `%LOCALAPPDATA%\AcHost` (never into the game folder) and writes its config for you.
-- **Built-in tunnel:** gives you a join code like `8FDDB-95969`. Friends running AC Host paste it in
-  **Join** and connect through an embedded ZeroTier network. It works with closed ports and CGNAT,
-  and needs no accounts or installs.
-- Also opens the server ports with UPnP and adds a Windows Firewall rule (one admin prompt), and shows
-  links for the internet, your VPN (Radmin, Hamachi, ZeroTier, Tailscale) and your LAN. The links are
-  clickable in Discord and open Content Manager straight to your server, for friends without AC Host.
-- Track and session presets: save a setup and load it again in one click.
+**1. Set up.** AC Host finds your Assetto Corsa folder through Steam and lists your cars and tracks,
+mods included. If it can't find the game, press **Browse** and pick the `assettocorsa` folder.
+Then pick a **Track**, tick the **Cars** you want and, if you like, set a server name and a password.
+Leave **Built-in tunnel** ticked.
 
-## Joining
+**2. Press Start.** The first time, AC Host downloads the server (AssettoServer). Windows then asks
+once for permission to add a firewall rule. Say yes. After a few seconds the status turns green:
+**SERVER RUNNING**.
+
+**3. Share.** Under **Share with friends**, press **Copy code** (or **Copy invite**, which adds a short
+message and your password) and send it to your friends, for example on Discord.
+
+![Server running, with a join code and links](docs/images/host-running.png)
+
+You can see three kinds of invites:
+
+| Invite | Who it's for | Needs open ports? |
+|--------|--------------|-------------------|
+| **Join code** (like `7C3E9-1A4F2`) | Friends who run AC Host | No |
+| **Internet** link | Friends anywhere, with just Content Manager | Yes (UPnP or forwarded ports) |
+| **Local network** / **VPN** address | People on your Wi-Fi, or in the same VPN (Radmin, Hamachi, ZeroTier, Tailscale, WireGuard) | No |
+
+The links are clickable in Discord and open Content Manager straight to your server.
+To drive on your own server, press **Join myself**. Press **Stop** when you're done.
+Keep AC Host open while you play.
+
+### Presets
+
+Press **Track presets** to save the current track, cars and session under a name, and load it again
+in one click later.
+
+![Track and session presets](docs/images/presets.png)
+
+## Join a friend in 3 steps
+
+You need Content Manager and the same cars and track as the host.
 
 1. Your friend presses **Start** and sends you their join code.
-2. In AC Host, switch to **JOIN**, paste the code and press **Connect**.
-3. Press **Open in Content Manager**, pick a car and drive. Keep AC Host open while you play.
+2. Open AC Host, switch to **JOIN** at the top, paste the code and press **Connect**.
+   The first time this can take up to a minute.
+3. When it says **CONNECTED**, press **Open in Content Manager**, pick a car and drive.
 
-The host's server appears on your PC as `127.0.0.1`. You need the same cars and track as the host.
+![Connected to a friend's server](docs/images/join-connected.png)
 
-## If friends can't connect
+Keep AC Host open while you play. The host's server shows up on your PC as `127.0.0.1`.
+Joining changes nothing on your router or firewall.
 
-- Use the join code: it doesn't depend on ports.
-- Without AC Host, friends need the internet link. That needs UPnP on the host's router, or
-  forwarding TCP+UDP `9600` and TCP `8081`. Behind CGNAT it can't work; use the join code or a VPN.
+## How it works
+
+When you press **Start**, AC Host:
+
+1. Downloads [AssettoServer](https://github.com/compujuckel/AssettoServer) v0.0.54 into
+   `%LOCALAPPDATA%\AcHost` (the first time only). Nothing is written into your game folder.
+2. Links the server to your game's `content` folder, so no cars or tracks are copied.
+3. Writes the server config from your choices.
+4. Adds a Windows Firewall rule (one permission prompt, the first time).
+5. Asks your router to open the ports with UPnP: TCP+UDP `9600` and TCP `8081`.
+6. Starts the built-in tunnel and shows your join code.
+
+There are two ways for a friend to reach your server.
+
+**The join code** goes through a built-in tunnel (ZeroTier, built into AC Host; no account and no
+install). It finds a direct path between the two PCs when it can, and is relayed when it can't.
+That's why it doesn't care about router ports.
+
+![How the join code connects a friend](docs/images/join-code-diagram.svg)
+
+**The internet link** goes straight to your router. It only works if the router let AC Host open the
+ports (UPnP) or you forwarded them yourself.
+
+![How the internet link connects a friend](docs/images/internet-link-diagram.svg)
+
+## When friends can't connect
+
+The quickest fix is almost always: **use the join code**. It doesn't depend on ports.
+
+If the router doesn't open the ports, the **Internet** row says **not available** and tells you why:
+
+![Internet link not available](docs/images/host-no-upnp.png)
+
+| What you see | What it means | What to do |
+|--------------|---------------|------------|
+| Internet: "No UPnP router found" | Your router has UPnP turned off, or doesn't support it | Use the join code. Or turn on UPnP in the router settings. Or forward TCP+UDP `9600` and TCP `8081` to your PC. |
+| Internet: "The router refused some ports" | Something else already uses those ports on the router | Use the join code, or free the ports in the router settings |
+| Internet: "...is not public (your provider probably uses CGNAT)" | Your internet provider shares one public address between many homes. Links from outside can't reach you. | Use the join code, or a VPN like Radmin VPN |
+| Join code: "not available" | The built-in tunnel couldn't start (the reason is shown) | Friends can use the internet or VPN address. Check the log and try Start again. |
+| Friend: "A join code looks like 8FDDB-95969" | The code was not copied fully | Copy it again with **Copy code** |
+| Friend: "That's this PC's own join code" | You pasted your own code on the host PC | On the host PC, use **Join myself** instead |
+| Friend connects, but Content Manager shows the cars or track as missing | The friend doesn't have the same mods | The friend installs the same cars and track as the host |
+| Friend can't join while hosting their own server | Joining uses local ports `9600` and `8081` | Stop the other server first |
+
+The log at the bottom of the window shows each step. If something fails, the reason is there.
+
+## FAQ
+
+**Do my friends need AC Host?**
+For the join code, yes. For the internet link or a VPN address, no: Content Manager is enough.
+
+**Does it change anything in my game folder?**
+No. The server lives in `%LOCALAPPDATA%\AcHost` and only links to your `content` folder.
+
+**Why does Windows ask for permission?**
+To add a firewall rule so friends can reach the server. It asks once. If you say no, the join code
+still works, but friends using the internet link may not get through.
+
+**What happens to my router when I stop?**
+**Stop** closes the server and the tunnel, and removes the ports AC Host opened.
+
+**Is my password in the link?**
+No. The password is in the **Copy invite** text, not in the links. Send it along with the link.
+
+**What is CGNAT?**
+Some internet providers share one public address between many customers. Then nobody outside can
+connect to you directly, and the internet link can't work. The join code still works.
+
+**Is the join code secret?**
+Anyone with your code can reach your server while it's running. Set a password if you only want
+your friends in.
+
+## Limitations
+
+- Windows only.
+- Practice session only (no qualifying or race yet).
+- Friends need the same cars and tracks; missing mods are not downloaded for them.
+- Ports are fixed at `9600` and `8081`.
+- The tunnel has not been tested across many different networks yet.
+- If AC Host crashes, the server and router ports stay open until the next Start.
+
+The full list is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Build
 
@@ -67,5 +186,4 @@ git push origin v0.2.0
 The workflow checks that the tag matches `<Version>`, builds `AcHost.exe` and attaches it with a
 SHA-256 checksum to a new GitHub release.
 
-See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for what it doesn't do yet, and
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components.
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components.

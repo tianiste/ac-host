@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="260" viewBox="0 0 880 260" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9CA3AF"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="260" rx="14" fill="#0E1014"/>
+  <text x="24" y="38" fill="#F59E0B" font-size="19" font-weight="700">Internet link: straight to your router</text>
+  <text x="856" y="38" fill="#9CA3AF" font-size="13" text-anchor="end">Friend only needs Content Manager</text>
+
+  <g font-size="12" fill="#9CA3AF">
+    <rect x="20" y="64" width="148" height="86" rx="10" fill="#171A21" stroke="#2A2F3A"/>
+    <text x="34" y="90" fill="#FFFFFF" font-size="14" font-weight="600">Friend's PC</text>
+    <text x="34" y="112">Content Manager</text>
+    <text x="34" y="130">opens the link</text>
+
+    <rect x="193" y="64" width="148" height="86" rx="10" fill="#171A21" stroke="#2A2F3A"/>
+    <text x="207" y="90" fill="#FFFFFF" font-size="14" font-weight="600">Internet</text>
+    <text x="207" y="112">to your public</text>
+    <text x="207" y="130">IP address</text>
+
+    <rect x="366" y="64" width="148" height="86" rx="10" fill="#171A21" stroke="#F59E0B"/>
+    <text x="380" y="90" fill="#FFFFFF" font-size="14" font-weight="600">Your router</text>
+    <text x="380" y="112">UPnP opens TCP+UDP</text>
+    <text x="380" y="130">9600 and TCP 8081</text>
+
+    <rect x="539" y="64" width="148" height="86" rx="10" fill="#171A21" stroke="#2A2F3A"/>
+    <text x="553" y="90" fill="#FFFFFF" font-size="14" font-weight="600">Windows Firewall</text>
+    <text x="553" y="112">rule added after one</text>
+    <text x="553" y="130">permission prompt</text>
+
+    <rect x="712" y="64" width="148" height="86" rx="10" fill="#171A21" stroke="#2A2F3A"/>
+    <text x="726" y="90" fill="#FFFFFF" font-size="14" font-weight="600">AssettoServer</text>
+    <text x="726" y="112">on your PC,</text>
+    <text x="726" y="130">started by AC Host</text>
+  </g>
+  <g stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#a)">
+    <line x1="169" y1="107" x2="191" y2="107"/>
+    <line x1="342" y1="107" x2="364" y2="107"/>
+    <line x1="515" y1="107" x2="537" y2="107"/>
+    <line x1="688" y1="107" x2="710" y2="107"/>
+  </g>
+
+  <text x="24" y="192" fill="#22C55E" font-size="14" font-weight="600">✓ Works when the router has UPnP turned on, or when you forward the ports by hand.</text>
+  <text x="24" y="224" fill="#F59E0B" font-size="14" font-weight="600">✗ Can't work behind CGNAT (your provider shares one public IP). Use the join code instead.</text>
+</svg>
