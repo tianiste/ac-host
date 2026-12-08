@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AcHost</RootNamespace>
+    <AssemblyName>AcHost</AssemblyName>
+    <Version>0.1.0</Version>
+    <!-- Pinned AssettoServer release the app downloads; see docs/decisions.md -->
+    <AssettoServerVersion>v0.0.54</AssettoServerVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AssettoServerVersion</_Parameter1>
+      <_Parameter2>$(AssettoServerVersion)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Nat" Version="3.0.4" />
+  </ItemGroup>
+
+</Project>
