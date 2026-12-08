@@ -30,6 +30,10 @@ public sealed record ProblemEntry(string Label, string Status, string Note, stri
 
 public sealed record JoinStep(string Number, string Text);
 
+// Friends drawer rows
+public sealed record FriendView(ulong Id, string Name, string Code, string Status, Brush Dot, bool CanInvite, bool CanJoin);
+public sealed record PlayedView(ulong Id, string Name);
+
 public sealed class PresetView
 {
     public PresetView(Preset preset, bool active)

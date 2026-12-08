@@ -79,6 +79,8 @@ public partial class MainWindow : Window
         ShowPresetBadge(_saved.ActivePreset);
         RefreshPresets();
         ApplyMode();
+        UpdateTray();
+        _ = StartFriendsAsync();
 
         var acPath = AcInstall.IsAcFolder(_saved.AcPath) ? _saved.AcPath : AcInstall.Find();
         if (acPath is null)
@@ -91,6 +93,7 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        if (HideToTray()) { e.Cancel = true; return; }
         _joinTimer.Stop();
         _stopRequested = true;
         _server.Stop();
@@ -99,12 +102,14 @@ public partial class MainWindow : Window
         {
             Task.Run(async () =>
             {
+                _friendLink?.Dispose(); // tells friends we went offline
                 _tunnelHost?.Dispose();
                 _tunnelJoin?.Dispose();
                 await _ports.UnmapAsync();
             }).Wait(TimeSpan.FromSeconds(5));
         }
         catch (Exception) { }
+        _tray?.Dispose();
         ZtService.Shutdown();
     }
 
@@ -400,6 +405,7 @@ public partial class MainWindow : Window
             {
                 ShowShareInfo(map, host, tunnelError);
                 SetHostState(HostState.Running);
+                HostingChanged();
             }
             else
             {
@@ -469,6 +475,7 @@ public partial class MainWindow : Window
         PasswordNote.Visibility = Visibility.Collapsed;
         SetBusy(false);
         SetHostState(HostState.Offline);
+        HostingChanged();
     }
 
     private async void OnServerExited(int code)
@@ -481,6 +488,7 @@ public partial class MainWindow : Window
         SetupPanel.IsEnabled = true;
         _share.Clear();
         UpdateModeSwitch();
+        HostingChanged();
         if (_mode == Mode.Host) SetHostState(HostState.Offline, "The server stopped on its own. The log shows why.");
     }
 
@@ -565,6 +573,8 @@ public partial class MainWindow : Window
             SetJoinState(JoinState.Connected, $"Connected to {CleanName(info.Name)} through the built-in tunnel.");
             _joinTicks = 0;
             _joinTimer.Start();
+            // Let the host know who joined, so both can add each other as friends.
+            if (_friendLink is { } link) _ = link.SayHiAsync(hostId);
         }
         catch (Exception ex)
         {

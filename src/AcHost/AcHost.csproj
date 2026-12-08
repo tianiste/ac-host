@@ -4,6 +4,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon); WPF has none -->
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AcHost</RootNamespace>
@@ -30,6 +32,12 @@
     <Resource Include="Fonts\*.ttf;Fonts\*.otf;Fonts\*.txt" />
     <!-- App icon (sources in branding/) -->
     <Resource Include="Assets\AcHost.ico;Assets\logo-128.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WinForms is referenced for the tray icon only; keep its names out of the WPF code -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 
   <ItemGroup>

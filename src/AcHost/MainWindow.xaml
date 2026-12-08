@@ -9,6 +9,7 @@
         Loaded="Window_Loaded" Closing="Window_Closing">
 
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVis"/>
         <!-- Share cards: one template per kind -->
         <DataTemplate DataType="{x:Type local:CodeEntry}">
             <Border Style="{StaticResource InnerCard}" Margin="0,8,0,0" BorderBrush="{StaticResource PrimaryContainer}">
@@ -134,6 +135,16 @@
                                 </StackPanel>
                             </Border>
                             <TextBlock x:Name="PortsText" Text="TCP+UDP 9600 · TCP 8081" Style="{StaticResource MonoSm}" Margin="16,0,16,0"/>
+                            <Button x:Name="FriendsButton" Style="{StaticResource OutlinePrimaryButton}" Margin="0,0,8,0" Click="OpenFriends_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xe7ef;" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Friends"/>
+                                    <Border x:Name="FriendsBadge" Background="{StaticResource Secondary}" CornerRadius="8" Padding="6,0"
+                                            Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                        <TextBlock x:Name="FriendsBadgeText" Style="{StaticResource MonoSm}" Foreground="{StaticResource Background}"/>
+                                    </Border>
+                                </StackPanel>
+                            </Button>
                             <Button x:Name="PresetsButton" Style="{StaticResource OutlinePrimaryButton}" Click="OpenPresets_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xe429;" Margin="0,0,6,0"/>
@@ -538,5 +549,127 @@
                 </DockPanel>
             </Border>
         </Grid>
+
+        <!-- Friends drawer -->
+        <Grid x:Name="FriendsOverlay" Visibility="Collapsed">
+            <Border Background="{StaticResource Backdrop}" MouseLeftButtonDown="CloseFriends_Click"/>
+            <Border HorizontalAlignment="Right" Width="448" Background="{StaticResource SurfLow}"
+                    BorderBrush="{StaticResource OutlineVariant}" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Height="4" Background="{StaticResource PandaStripe}"/>
+                    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1" Padding="16">
+                        <Grid>
+                            <StackPanel Margin="0,0,48,0">
+                                <TextBlock Text="FRIENDS" Style="{StaticResource HeadlineMd}" HorizontalAlignment="Left"/>
+                                <TextBlock x:Name="MyNameText" Style="{StaticResource BodySm}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Style="{StaticResource SecondaryButton}" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Click="CloseFriends_Click" ToolTip="Close">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xe5cd;" Foreground="{StaticResource OnSurfaceVariant}"/>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1" Padding="8,10,16,10">
+                        <CheckBox x:Name="StayInTrayCheck" Checked="StayInTray_Changed" Unchecked="StayInTray_Changed">
+                            <TextBlock TextWrapping="Wrap">Keep running in the tray when I close the window, so friends see me online and can invite me</TextBlock>
+                        </CheckBox>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="16">
+                            <TextBlock x:Name="FriendsStatusText" Style="{StaticResource BodySm}" Foreground="{StaticResource Error}"
+                                       TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"/>
+
+                            <StackPanel x:Name="PlayedSection" Visibility="Collapsed" Margin="0,0,0,16">
+                                <TextBlock Text="Played with recently" Style="{StaticResource LabelMd}"/>
+                                <ItemsControl x:Name="PlayedList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource Surf}" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="1"
+                                                    CornerRadius="3" Margin="0,0,0,8" Padding="12,8">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Padding="10,6"
+                                                            Tag="{Binding}" Click="AddFriend_Click">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Style="{StaticResource Icon}" Text="&#xe7fe;" Margin="0,0,6,0"/>
+                                                            <TextBlock Text="Add friend"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <TextBlock Text="{Binding Name, Mode=OneWay}" Style="{StaticResource TitleMd}" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <TextBlock Text="Friends" Style="{StaticResource LabelMd}"/>
+                            <TextBlock x:Name="FriendsEmpty" Style="{StaticResource BodySm}" TextWrapping="Wrap"
+                                       Text="No friends yet. When someone joins your server with your join code, or you join theirs, you can add each other here. After that you see when they're online and can invite them with one click."/>
+                            <ItemsControl x:Name="FriendList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource Surf}" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="1"
+                                                CornerRadius="3" Margin="0,0,0,8" Padding="12,10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Ellipse Width="10" Height="10" Fill="{Binding Dot, Mode=OneWay}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name, Mode=OneWay}" Style="{StaticResource TitleMd}" TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Code, Mode=OneWay}"/>
+                                                    <TextBlock Text="{Binding Status, Mode=OneWay}" Style="{StaticResource BodySm}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                    <Button Style="{StaticResource PrimaryButton}" Padding="10,6" Margin="0,0,6,0" Tag="{Binding}"
+                                                            Click="JoinFriend_Click" Visibility="{Binding CanJoin, Converter={StaticResource BoolVis}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Style="{StaticResource Icon}" Text="&#xea77;" Margin="0,0,6,0"/>
+                                                            <TextBlock Text="Join"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Style="{StaticResource PrimaryButton}" Padding="10,6" Margin="0,0,6,0" Tag="{Binding}"
+                                                            Click="InviteFriend_Click" Visibility="{Binding CanInvite, Converter={StaticResource BoolVis}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Style="{StaticResource Icon}" Text="&#xe163;" Margin="0,0,6,0"/>
+                                                            <TextBlock Text="Invite"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Style="{StaticResource SecondaryButton}" Padding="4" Tag="{Binding}" Click="RemoveFriend_Click"
+                                                            ToolTip="Remove friend">
+                                                        <TextBlock Style="{StaticResource Icon}" Text="&#xe872;" FontSize="14" Foreground="{StaticResource OnSurfaceVariant}"/>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- Notice (invites, "played with") -->
+        <Border x:Name="NoticePanel" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,28,28" Width="400" Background="{StaticResource SurfHigh}" BorderBrush="{StaticResource Primary}"
+                BorderThickness="1" CornerRadius="4" Padding="16">
+            <StackPanel>
+                <TextBlock x:Name="NoticeTitle" Style="{StaticResource TitleMd}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="NoticeText" Style="{StaticResource BodySm}" TextWrapping="Wrap" Margin="0,4,0,12"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="NoticeDismiss_Click">
+                        <TextBlock Text="Not now"/>
+                    </Button>
+                    <Button Style="{StaticResource PrimaryButton}" Click="NoticeAction_Click">
+                        <TextBlock x:Name="NoticeActionText"/>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

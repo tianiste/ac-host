@@ -18,8 +18,19 @@ public sealed class Preset
     public int SessionMinutes { get; set; } = 120;
 }
 
+/// <summary>A friend: their join code (tunnel node id) and the name they last sent us.</summary>
+public sealed class FriendRecord
+{
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public DateTime? LastSeenUtc { get; set; }
+}
+
 public sealed class SavedSettings
 {
+    public List<FriendRecord> Friends { get; set; } = new();
+    /// <summary>Keep running in the tray after closing the window, so friends can invite us.</summary>
+    public bool StayInTray { get; set; }
     public string? AcPath { get; set; }
     public HostSettings Host { get; set; } = new();
     public string? TrackId { get; set; }
