@@ -4,6 +4,17 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-08: UI follows the owner's "interface_redesign" mockup
+
+- **Context:** The owner provided an HTML/Tailwind mockup ("AC Host, 90s Touge Drift Edition").
+- **Chosen by the owner:** Copy that design into the WPF app: its palette, Chakra Petch /
+  Plus Jakarta Sans / IBM Plex Mono and Material Icons Outlined (bundled, licenses in
+  `THIRD-PARTY-NOTICES.md`), the panda stripe, status bar, share cards, log with coloured levels,
+  empty states and presets drawer.
+- **Additions not in the mockup:** a HOST / JOIN switch in the header, the join code card, Join
+  mode (code form, host server card with live ping), and the built-in tunnel checkbox. The mockup's
+  example presets are not shipped; presets are the user's own saved setups.
+
 ## 2026-12-08: Built-in tunnel for closed ports: embedded ZeroTier (libzt) spike
 
 - **Context:** Hosting must work even when the host's ports are closed (no UPnP, CGNAT), like
@@ -27,7 +38,16 @@ Newest first.
 - **Recommended:** Option 2. Use the NuGet package only for the native `libzt.dll` and `Node`, and
   write a small P/Invoke socket layer of our own (socket/bind/listen/accept/connect/send/recv/
   sendto/recvfrom/close).
-- **Chosen by the owner:** pending (spike done 2026-12-08).
+- **Chosen by the owner:** Option 2, built in (2026-12-08). Implementation:
+  - `Tunnel/ZtSocket.cs`: own P/Invoke over `CSharp_zts_*`. libzt is built without
+    `LWIP_NETCONN_FULLDUPLEX`, so each socket serialises stack calls behind a lock, waits with
+    `poll` and reads with `MSG_DONTWAIT`.
+  - Tunnel ports inside the ad-hoc network: 9610 HTTP, 9611 game TCP, 9612 game UDP. The host gives
+    every friend's UDP flow its own local socket (recvfrom/sendto with lwIP `sockaddr_in6`).
+  - The join code is the host's 10-hex-digit node id. The joiner mirrors the server on
+    `127.0.0.1:8081/9600`.
+  - Verified on one PC against the real AssettoServer: /INFO through the tunnel, game TCP connect,
+    400/400 UDP lobby checks (0xC8) at 0.29 ms median.
 - **Not verified yet:** NAT traversal between two different networks, including a host behind
   CGNAT. Next test: the owner and a friend on another network run the spike or the first Join build.
 

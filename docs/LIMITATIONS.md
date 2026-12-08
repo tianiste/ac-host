@@ -5,10 +5,15 @@ limitation when it is found; remove it when it is fixed.
 
 | Limitation | Effect for the user | Why / blocked on | Since |
 |------------|---------------------|------------------|-------|
-| Not tested with friends on other networks | UPnP, CGNAT and VPN paths are unproven in real use | Needs a test session with real friends | 2026-12-08 |
-| Password is not in the invite link | Friends have to type the password | Content Manager encrypts passwords in links; not implemented | 2026-12-08 |
+| Built-in tunnel not yet tested between two different networks | Unproven with real routers, CGNAT and strict NATs. Same-PC tests pass. | Needs a test with a friend | 2026-12-08 |
+| The tunnel can start on ZeroTier's relay | The first ~15 s of a connection may run at relay latency (~30+ ms extra) until a direct path is found. If none is found, it stays relayed. | How ZeroTier finds paths | 2026-12-08 |
+| A joining PC can't host or run its own AC server at the same time | Join needs local ports 9600 and 8081 | The tunnel mirrors the host's ports on 127.0.0.1 | 2026-12-08 |
+| Host ports are fixed at 9600/8081 | Joiners assume these ports | No port settings in the UI yet | 2026-12-08 |
+| Password is not in the invite link | Friends have to type the password (it is in the "Copy invite" text) | Content Manager encrypts passwords in links; not implemented | 2026-12-08 |
 | No automatic download of missing mod cars or tracks | Friends must already have the same mods | Needs `cm_content/content.json` with download URLs | 2026-12-08 |
 | No public IP shown when UPnP fails | People who forward ports by hand must look up their IP themselves | Would need an external IP lookup service | 2026-12-08 |
 | Practice session only | No qualifying or race sessions | v1 scope | 2026-12-08 |
-| If AC Host crashes, the server keeps running and the router ports stay open | Ports stay busy until the next Host (which stops the old server) | No job object or crash cleanup yet | 2026-12-08 |
+| If AC Host crashes, the server keeps running and the router ports stay open | Ports stay busy until the next Start (which stops the old server) | No job object or crash cleanup yet | 2026-12-08 |
+| The ZeroTier C# wrapper (1.8.4) is buggy and unmaintained | We use only its Node class and native DLL; sockets are our own P/Invoke | See spikes/zerotier | 2026-12-08 |
+| Release exe is 66 MB | Larger download | Self-contained .NET + WPF so friends need nothing installed | 2026-12-08 |
 | Windows only | | WPF | 2026-12-08 |

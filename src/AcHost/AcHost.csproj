@@ -8,7 +8,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AcHost</RootNamespace>
     <AssemblyName>AcHost</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- ZeroTier.Sockets lists its native libzt.dll as a .NET reference; harmless, so keep it quiet -->
+    <MSBuildWarningsAsMessages>MSB3246</MSBuildWarningsAsMessages>
     <!-- Pinned AssettoServer release the app downloads; see docs/decisions.md -->
     <AssettoServerVersion>v0.0.54</AssettoServerVersion>
   </PropertyGroup>
@@ -21,7 +25,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Fonts from the interface redesign (OFL / Apache 2.0, licenses next to them) -->
+    <Resource Include="Fonts\*.ttf;Fonts\*.otf;Fonts\*.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Mono.Nat" Version="3.0.4" />
+    <!-- Used only for the native libzt.dll and its Node class; sockets go through Tunnel/ZtSocket.cs -->
+    <PackageReference Include="ZeroTier.Sockets" Version="1.8.4" ExcludeAssets="contentFiles" />
   </ItemGroup>
 
 </Project>
