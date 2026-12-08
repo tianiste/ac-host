@@ -4,6 +4,20 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-08: MIT license and SignPath Foundation code signing
+
+- **Context:** SmartScreen warns on the unsigned exe. Options presented: Microsoft Store (MSIX),
+  Azure Artifact Signing (individuals only in the US/Canada), SignPath Foundation (free for OSS),
+  a bought certificate, or nothing.
+- **Chosen by the owner:** SignPath Foundation, with AC Host under the MIT license.
+- **libzt:** ZeroTier.Sockets 1.8.4 is BSL 1.1 with Change Date 2026-01-01 and Change License
+  Apache 2.0 (package `LICENSE.txt`), so it is Apache 2.0 now and no longer blocks OSS signing.
+- **CI:** `release.yml` signs only on `v*` tags and only when the `SIGNPATH_API_TOKEN` secret exists
+  (repo variables `SIGNPATH_ORGANIZATION_ID`, optional `SIGNPATH_PROJECT_SLUG` default `ac-host`,
+  `SIGNPATH_SIGNING_POLICY_SLUG` default `release-signing`). Artifact configuration to use on
+  SignPath: `.signpath/artifact-configuration.xml`. Action inputs taken from the action's
+  `action.yml` and docs.signpath.io/trusted-build-systems/github.
+
 ## 2026-12-08: Friends and invites without accounts, peer-to-peer over the tunnel
 
 - **Context:** The owner wants to add friends and send them invites, with no login, showing the
