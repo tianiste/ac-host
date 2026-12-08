@@ -1,0 +1,16 @@
+# Secrets and raw data
+.env
+.dev.vars
+service-data/
+
+# Build output
+bin/
+obj/
+publish/
+*.user
+.vs/
+
+# Local agent working notes (never committed)
+AGENTS.md
+CLAUDE.md
+PROGRESS.md
