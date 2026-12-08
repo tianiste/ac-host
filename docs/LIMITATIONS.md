@@ -12,7 +12,7 @@ limitation when it is found; remove it when it is fixed.
 | Friends must add each other once, after playing together | No way to add someone you haven't played with | Owner chose "add after joining" over friend codes | 2026-12-08 |
 | Friends list lives on one PC | A new PC or reinstall starts with an empty list and a new join code | No accounts; identity is the tunnel node in `%LOCALAPPDATA%\AcHost` | 2026-12-08 |
 | Host ports are fixed at 9600/8081 | Joiners assume these ports | No port settings in the UI yet | 2026-12-08 |
-| Password is not in the invite link | Friends have to type the password (it is in the "Copy invite" text) | Content Manager encrypts passwords in links; not implemented | 2026-12-08 |
+| The join code does not carry the password | Friends who join with the code type the password in Content Manager (it is in the "Copy invite" text) | The code is the tunnel node id only | 2026-12-08 |
 | No automatic download of missing mod cars or tracks | Friends must already have the same mods | Needs `cm_content/content.json` with download URLs | 2026-12-08 |
 | No public IP shown when UPnP fails | People who forward ports by hand must look up their IP themselves | Would need an external IP lookup service | 2026-12-08 |
 | Practice session only | No qualifying or race sessions | v1 scope | 2026-12-08 |

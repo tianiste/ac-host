@@ -4,6 +4,16 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-08: Password in invite links
+
+- **Context:** Friends had to type the server password after clicking an invite link.
+- **Chosen by the owner:** Put it in the links (implementation detail, no options presented).
+- **How:** Content Manager's `race/online/join` reads `plainPassword` as is. Its `password`
+  parameter is XOR-encrypted with a key from CM's closed `InternalUtils`, so we can't produce it.
+  acstuff.ru forwards the query unchanged to `acmanager://` (checked).
+- **Consequences:** The password is readable in the link, and acstuff.ru receives it with the
+  request. Fine for a password meant to keep strangers off a friends' server, not for a reused one.
+
 ## 2026-12-08: Clean up after a crash
 
 - **Context:** If AC Host crashed or was killed, AssettoServer kept running and the UPnP mappings

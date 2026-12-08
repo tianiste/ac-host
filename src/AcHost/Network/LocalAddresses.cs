@@ -40,11 +40,18 @@ public static class LocalAddresses
         return list;
     }
 
-    /// <summary>Web invite link (the format AssettoServer itself prints); clickable in chat apps, opens CM.</summary>
-    public static string ShareLink(IPAddress ip, int httpPort) =>
-        $"https://acstuff.ru/s/q:race/online/join?ip={ip}&httpPort={httpPort}";
+    /// <summary>Web invite link (the format AssettoServer itself prints); clickable in chat apps, opens CM.
+    /// acstuff.ru forwards the query to CM unchanged, so a password rides along as <c>plainPassword</c>.</summary>
+    public static string ShareLink(IPAddress ip, int httpPort, string password = "") =>
+        $"https://acstuff.ru/s/q:race/online/join?{Query(ip, httpPort, password)}";
 
     /// <summary>Direct Content Manager link, for joining from this PC.</summary>
-    public static string CmLink(IPAddress ip, int httpPort) =>
-        $"acmanager://race/online/join?ip={ip}&httpPort={httpPort}";
+    public static string CmLink(IPAddress ip, int httpPort, string password = "") =>
+        $"acmanager://race/online/join?{Query(ip, httpPort, password)}";
+
+    // CM reads `plainPassword` as is. Its `password` parameter is XOR-encrypted with a key that
+    // is not in CM's public source, so we can't produce it.
+    private static string Query(IPAddress ip, int httpPort, string password) =>
+        $"ip={ip}&httpPort={httpPort}" +
+        (password.Length > 0 ? $"&plainPassword={Uri.EscapeDataString(password)}" : "");
 }
