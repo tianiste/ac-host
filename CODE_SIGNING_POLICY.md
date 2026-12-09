@@ -33,11 +33,12 @@ the features you use:
 | Friends | Friends in your list, and people whose server you join or who join yours | Your Assetto Corsa online name, and while you host: your server name and track |
 | **Start** (hosting) | Your own router (UPnP) | A request to open ports 9600 and 8081 to this PC, removed again on **Stop** |
 | While hosting | Players who join | AssettoServer's normal game traffic. The server is not listed in the public lobby. |
+| While hosting, if you share mods from your PC | Friends who join with your code | Zip files of the cars and track you chose in **Share mods**, when their Content Manager asks for them |
 
 ## Changes to your PC and how to remove them
 
 - **Files:** everything AC Host writes is in `%LOCALAPPDATA%\AcHost` (settings, the downloaded
-  server, the tunnel identity, crash logs in `logs`). Nothing is written to the Assetto Corsa folder; the server only
+  server, the tunnel identity, crash logs in `logs`, zips of mods you share in `shared`). Nothing is written to the Assetto Corsa folder; the server only
   links to its `content` folder.
 - **Firewall:** the first **Start** adds an inbound Windows Firewall rule named
   `AC Host - AssettoServer`, after Windows asks for permission.
