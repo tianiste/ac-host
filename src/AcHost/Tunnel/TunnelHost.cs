@@ -11,7 +11,7 @@ namespace AcHost.Tunnel;
 /// </summary>
 public sealed class TunnelHost : IDisposable
 {
-    private readonly int _serverHttpPort, _serverGamePort;
+    private readonly int _serverHttpPort, _serverGamePort, _contentPort;
     private readonly List<Thread> _threads = new();
     private readonly ConcurrentDictionary<TcpPipe, IPAddress> _gamePipes = new();
     private readonly ConcurrentDictionary<TcpPipe, byte> _allPipes = new();
@@ -22,10 +22,12 @@ public sealed class TunnelHost : IDisposable
     /// <summary>Number of friends currently connected through the tunnel.</summary>
     public event Action<int>? FriendsChanged;
 
-    public TunnelHost(int serverHttpPort, int serverGamePort)
+    /// <param name="contentPort">Local port of the shared-mods file server, or 0 when nothing is shared.</param>
+    public TunnelHost(int serverHttpPort, int serverGamePort, int contentPort = 0)
     {
         _serverHttpPort = serverHttpPort;
         _serverGamePort = serverGamePort;
+        _contentPort = contentPort;
     }
 
     public void Start()
@@ -34,6 +36,8 @@ public sealed class TunnelHost : IDisposable
         Spawn(() => TcpAcceptLoop(ZtService.HttpPort, _serverHttpPort, isGame: false), "tunnel-http");
         Spawn(() => TcpAcceptLoop(ZtService.GameTcpPort, _serverGamePort, isGame: true), "tunnel-tcp");
         Spawn(UdpLoop, "tunnel-udp");
+        if (_contentPort > 0)
+            Spawn(() => TcpAcceptLoop(ZtService.ContentPort, _contentPort, isGame: false), "tunnel-content");
     }
 
     private void Spawn(ThreadStart body, string name)

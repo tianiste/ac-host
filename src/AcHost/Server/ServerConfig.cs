@@ -13,6 +13,8 @@ public sealed class HostSettings
     public int SessionMinutes { get; set; } = 120;
     public int TcpUdpPort { get; set; } = 9600;
     public int HttpPort { get; set; } = 8081;
+    /// <summary>Local port of the shared-mods file server; friends see it on the same port through the tunnel.</summary>
+    public int ContentPort { get; set; } = 8082;
 }
 
 /// <summary>Writes server_cfg.ini and entry_list.ini in the format of the stock acServer cfg files.</summary>

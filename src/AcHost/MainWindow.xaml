@@ -245,9 +245,19 @@
                                 </Grid>
 
                                 <CheckBox x:Name="TunnelCheck" IsChecked="True" Margin="-8,10,0,0"
+                                          Checked="TunnelCheck_Changed" Unchecked="TunnelCheck_Changed"
                                           ToolTip="Friends run AC Host, choose Join and paste your code. Works even when your router's ports are closed.">
                                     <TextBlock TextWrapping="Wrap">Built-in tunnel: friends join with a code, even with closed ports</TextBlock>
                                 </CheckBox>
+
+                                <Grid Margin="0,10,0,0">
+                                    <TextBlock x:Name="ModShareSummary" Style="{StaticResource BodySm}" TextWrapping="Wrap"
+                                               VerticalAlignment="Center" Margin="0,0,96,0"
+                                               Text="Friends missing a mod can't install it from here yet."/>
+                                    <Button Content="Share mods" Style="{StaticResource LinkButton}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Click="OpenModShare_Click"
+                                            ToolTip="Let Content Manager install the track and cars for friends who don't have them"/>
+                                </Grid>
 
                                 <Grid Margin="0,12,0,8">
                                     <TextBlock Text="Cars" Style="{StaticResource LabelMd}" Margin="0"/>
@@ -320,7 +330,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <TextBlock Style="{StaticResource BodySm}" Margin="0,10,0,0"
-                                       Text="You need Content Manager and the same cars and track as the host. Joining doesn't change anything on your router or firewall."/>
+                                       Text="You need Content Manager. If you're missing the host's track or a car, Content Manager shows Install when the host shares it. Joining doesn't change anything on your router or firewall."/>
                         </StackPanel>
                     </Border>
 
@@ -578,6 +588,66 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- Share mods drawer -->
+        <Grid x:Name="ModShareOverlay" Visibility="Collapsed">
+            <Border Background="{StaticResource Backdrop}" MouseLeftButtonDown="CloseModShare_Click"/>
+            <Border HorizontalAlignment="Right" Width="448" Background="{StaticResource SurfLow}"
+                    BorderBrush="{StaticResource OutlineVariant}" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Height="4" Background="{StaticResource PandaStripe}"/>
+                    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1" Padding="16">
+                        <Grid>
+                            <StackPanel Margin="0,0,48,0">
+                                <TextBlock Text="SHARE MODS" Style="{StaticResource HeadlineMd}" HorizontalAlignment="Left"/>
+                                <TextBlock Style="{StaticResource BodySm}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Text="Friends who miss the track or a car get an Install button in Content Manager. Only share mods you're allowed to: many are paid, or their makers ask not to re-upload them."/>
+                            </StackPanel>
+                            <Button Style="{StaticResource SecondaryButton}" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Click="CloseModShare_Click" ToolTip="Close">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xe5cd;" Foreground="{StaticResource OnSurfaceVariant}"/>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1" Padding="16,10">
+                        <Grid>
+                            <TextBlock x:Name="ModShareHint" Style="{StaticResource BodySm}" TextWrapping="Wrap" Margin="0,0,140,0"
+                                       VerticalAlignment="Center"/>
+                            <Button x:Name="ModShareAllButton" Content="Share all from my PC" Style="{StaticResource LinkButton}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Click="ModShareAll_Click"/>
+                        </Grid>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="16">
+                            <TextBlock x:Name="ModShareEmpty" Style="{StaticResource BodySm}" TextWrapping="Wrap"
+                                       Text="No mods picked. Pick a track and cars in Setup first."/>
+                            <ItemsControl x:Name="ModShareList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource Surf}" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="1"
+                                                CornerRadius="3" Margin="0,0,0,12">
+                                            <StackPanel Margin="12">
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Name, Mode=OneWay}" Style="{StaticResource TitleMd}" FontWeight="Bold"
+                                                               TextTrimming="CharacterEllipsis" Margin="0,0,60,0" ToolTip="{Binding Id, Mode=OneWay}"/>
+                                                    <TextBlock Text="{Binding KindLabel, Mode=OneWay}" Style="{StaticResource MonoSm}" HorizontalAlignment="Right"/>
+                                                </Grid>
+                                                <CheckBox IsChecked="{Binding FromPc, Mode=TwoWay}" Margin="-8,6,0,0">
+                                                    <TextBlock TextWrapping="Wrap">Share from my PC (friends who join with the code)</TextBlock>
+                                                </CheckBox>
+                                                <TextBox Text="{Binding Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" FontSize="12" Margin="0,6,0,0"
+                                                         Tag="Or paste a download link (works for everyone)"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="ModShareKunos" Style="{StaticResource BodySm}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
