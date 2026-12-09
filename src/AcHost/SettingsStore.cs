@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using AcHost.Content;
 using AcHost.Server;
 
 namespace AcHost;
@@ -40,6 +41,8 @@ public sealed class SavedSettings
     public string? LastJoinCode { get; set; }
     public string? ActivePreset { get; set; }
     public List<Preset> Presets { get; set; } = new();
+    /// <summary>How each mod is shared with friends who miss it, keyed "cars/id" or "tracks/id" (lower case).</summary>
+    public Dictionary<string, ModShare> ModShares { get; set; } = new();
 }
 
 /// <summary>Remembers the last setup in %LOCALAPPDATA%\AcHost\settings.json.</summary>

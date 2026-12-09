@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private bool _busy, _stopRequested, _hosting, _joined;
     private TunnelHost? _tunnelHost;
     private TunnelJoin? _tunnelJoin;
+    private ContentServer? _contentServer;
     private int _joinTicks;
 
     public MainWindow()
@@ -47,7 +48,7 @@ public partial class MainWindow : Window
         {
             new JoinStep("01", "Your friend presses Start in AC Host (with the built-in tunnel on) and sends you their join code."),
             new JoinStep("02", "Paste the code above and press Connect."),
-            new JoinStep("03", "Press Open in Content Manager, pick a car and drive."),
+            new JoinStep("03", "Press Open in Content Manager, pick a car and drive. Missing a mod? Press Install there if the host shares it."),
         };
         _server.Output += line => Dispatcher.BeginInvoke(() => AppendLog(line, fromServer: true));
         _server.Exited += code => Dispatcher.BeginInvoke(() => OnServerExited(code));
@@ -106,6 +107,7 @@ public partial class MainWindow : Window
             {
                 _friendLink?.Dispose(); // tells friends we went offline
                 _tunnelHost?.Dispose();
+                _contentServer?.Dispose();
                 _tunnelJoin?.Dispose();
                 await _ports.UnmapAsync();
             }).Wait(TimeSpan.FromSeconds(5));
@@ -229,6 +231,7 @@ public partial class MainWindow : Window
         var track = TrackCombo.SelectedItem is TrackInfo t ? t.Name.ToUpperInvariant() : "NO TRACK";
         var cars = _cars.Count(c => c.IsSelected);
         HeaderTag.Text = $"{track} // {cars} CAR{(cars == 1 ? "" : "S")}";
+        UpdateModShareSummary();
     }
 
     // ---------- modes ----------
@@ -399,6 +402,9 @@ public partial class MainWindow : Window
             await ServerInstall.InstallAsync(log);
             ServerInstall.LinkContent(_saved.AcPath);
             ConfigWriter.Write(ServerInstall.CfgDir, host, track, cars);
+            var shared = ContentShare.WriteManifest(ServerInstall.CfgDir, _saved.AcPath, track, cars, _saved.ModShares,
+                host.ContentPort, servedFromPc: _saved.TunnelEnabled);
+            StartContentServer(host, shared);
             if (track.Pitboxes is { } pits && slots > pits)
                 AppendLog($"The track has only {pits} pit boxes, so the server uses {pits} slots.");
 
@@ -457,7 +463,7 @@ public partial class MainWindow : Window
         try
         {
             await ZtService.EnsureStartedAsync(log);
-            var tunnel = new TunnelHost(host.HttpPort, host.TcpUdpPort);
+            var tunnel = new TunnelHost(host.HttpPort, host.TcpUdpPort, _contentServer is null ? 0 : host.ContentPort);
             tunnel.Log += s => Dispatcher.BeginInvoke(() => AppendLog(s));
             tunnel.FriendsChanged += _ => Dispatcher.BeginInvoke(() =>
             {
@@ -479,6 +485,31 @@ public partial class MainWindow : Window
         var t = _tunnelHost;
         _tunnelHost = null;
         if (t is not null) await Task.Run(t.Dispose);
+        _contentServer?.Dispose();
+        _contentServer = null;
+    }
+
+    /// <summary>Serves the mods the host chose to share from this PC (friends download them through the tunnel).</summary>
+    private void StartContentServer(HostSettings host, List<SharedItem> shared)
+    {
+        _contentServer?.Dispose();
+        _contentServer = null;
+        if (shared.Count == 0) return;
+        var server = new ContentServer(host.ContentPort, shared);
+        server.Log += s => Dispatcher.BeginInvoke(() => AppendLog(s));
+        try
+        {
+            server.Start();
+        }
+        catch (Exception ex)
+        {
+            AppendLog(ex.Message);
+            return;
+        }
+        _contentServer = server;
+        AppendLog($"Sharing {shared.Count} mod{(shared.Count == 1 ? "" : "s")} from this PC. " +
+                  "Friends who join with the code and miss them get Install in Content Manager.");
+        server.PrepareInBackground();
     }
 
     private async Task StopHostingAsync()
@@ -580,7 +611,7 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("That's this PC's own join code. Use Join myself in Host mode instead.");
 
             var defaults = new HostSettings();
-            var join = new TunnelJoin(hostId, defaults.HttpPort, defaults.TcpUdpPort);
+            var join = new TunnelJoin(hostId, defaults.HttpPort, defaults.TcpUdpPort, defaults.ContentPort);
             join.Log += s => Dispatcher.BeginInvoke(() => AppendLog(s));
             join.Start();
             _tunnelJoin = join;
@@ -681,6 +712,93 @@ public partial class MainWindow : Window
 
     private void OpenCm_Click(object sender, RoutedEventArgs e) =>
         OpenShell(LocalAddresses.CmLink(IPAddress.Loopback, new HostSettings().HttpPort));
+
+    // ---------- share mods ----------
+
+    /// <summary>The picked track and cars that are mods (Kunos content is never shared), and how many were left out.</summary>
+    private (List<ModShareItem> Mods, int Kunos) PickedMods()
+    {
+        var mods = new List<ModShareItem>();
+        var kunos = 0;
+        if (TrackCombo.SelectedItem is TrackInfo t)
+        {
+            if (KunosContent.IsKunosTrack(t.Id)) kunos++;
+            else mods.Add(ShareRow(ContentShare.Tracks, t.Id, t.Name));
+        }
+        foreach (var c in _cars.Where(c => c.IsSelected))
+        {
+            if (KunosContent.IsKunosCar(c.Id)) kunos++;
+            else mods.Add(ShareRow(ContentShare.Cars, c.Id, c.Name));
+        }
+        return (mods, kunos);
+    }
+
+    private ModShareItem ShareRow(string kind, string id, string name)
+    {
+        var key = ContentShare.Key(kind, id);
+        // A new row's ModShare is only kept if the host fills it in (see PruneModShares).
+        if (!_saved.ModShares.TryGetValue(key, out var share)) _saved.ModShares[key] = share = new ModShare();
+        return new ModShareItem(kind, id, name, share);
+    }
+
+    private void PruneModShares()
+    {
+        foreach (var key in _saved.ModShares.Where(kv => !kv.Value.FromPc && kv.Value.Url.Length == 0).Select(kv => kv.Key).ToList())
+            _saved.ModShares.Remove(key);
+    }
+
+    private void UpdateModShareSummary()
+    {
+        // Not built yet (text events fire during InitializeComponent), or rows are being edited.
+        if (ModShareSummary is null || ModShareOverlay is null || ModShareOverlay.Visibility == Visibility.Visible) return;
+        var (mods, _) = PickedMods();
+        PruneModShares();
+        var shared = mods.Count(m => ContentShare.IsLink(m.Url) || (m.FromPc && TunnelCheck.IsChecked == true));
+        ModShareSummary.Text = mods.Count == 0
+            ? "No mods picked. Kunos cars and tracks come from Steam."
+            : shared == 0
+                ? $"Friends missing one of your {mods.Count} mod{(mods.Count == 1 ? "" : "s")} can't install it from here yet."
+                : $"{shared} of {mods.Count} mod{(mods.Count == 1 ? "" : "s")} can be installed by friends who miss them.";
+    }
+
+    private void TunnelCheck_Changed(object sender, RoutedEventArgs e) => UpdateModShareSummary();
+
+    private void OpenModShare_Click(object sender, RoutedEventArgs e)
+    {
+        var (mods, kunos) = PickedMods();
+        ModShareList.ItemsSource = mods;
+        ModShareEmpty.Visibility = mods.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ModShareAllButton.Visibility = mods.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ModShareHint.Text = TunnelCheck.IsChecked == true
+            ? "From my PC: friends download through the tunnel, at your upload speed. A link wins when both are set."
+            : "Share from my PC needs the built-in tunnel, which is off. Only download links are used.";
+        ModShareKunos.Text = kunos == 0 ? ""
+            : $"{kunos} Kunos {(kunos == 1 ? "item is" : "items are")} not listed: friends need {(kunos == 1 ? "it" : "them")} from Steam.";
+        ModShareOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void ModShareAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (ModShareList.ItemsSource is not List<ModShareItem> mods) return;
+        var on = !mods.All(m => m.FromPc);
+        foreach (var m in mods) m.FromPc = on;
+        ModShareList.ItemsSource = null; // rows don't raise change events; rebind to show the ticks
+        ModShareList.ItemsSource = mods;
+    }
+
+    private void CloseModShare_Click(object sender, RoutedEventArgs e)
+    {
+        // Push a link that is still being typed into its row before reading the rows.
+        if (Keyboard.FocusedElement is TextBox box) box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        var bad = (ModShareList.ItemsSource as List<ModShareItem> ?? new())
+            .Where(m => m.Url.Length > 0 && !ContentShare.IsLink(m.Url)).Select(m => m.Name).ToList();
+        ModShareOverlay.Visibility = Visibility.Collapsed;
+        PruneModShares();
+        SettingsStore.Save(_saved);
+        UpdateModShareSummary();
+        if (bad.Count > 0)
+            Warn($"These links don't start with http:// or https://, so they're ignored: {string.Join(", ", bad)}.");
+    }
 
     // ---------- presets ----------
 

@@ -70,9 +70,25 @@ in one click later.
 
 ![Track and session presets](docs/images/presets.png)
 
+### Share mods with friends who don't have them
+
+Press **Share mods** in Setup. For each modded car and the track you picked, choose how friends
+who miss it can get it:
+
+- **Share from my PC:** AC Host packs the mod and sends it to friends through the built-in tunnel.
+  Nothing to upload, but it only works for friends who join with the code, and it goes at your
+  upload speed. The first time, packing a big track can take a minute.
+- **Download link:** paste a link (Google Drive, Mega, the mod's own page...). This works for
+  everyone, also friends who join with the internet link. When both are set, the link is used.
+
+When a friend opens your server in Content Manager and misses one of these, Content Manager shows
+**Install** and does the rest. Kunos cars and tracks are never shared: friends get those from Steam.
+Only share mods you're allowed to share: many are paid, or their makers ask not to re-upload them.
+
 ## Join a friend in 3 steps
 
-You need Content Manager and the same cars and track as the host.
+You need Content Manager. If you're missing the host's track or a car and the host shares it,
+Content Manager shows **Install** for it.
 
 1. Your friend presses **Start** and sends you their join code.
 2. Open AC Host, switch to **JOIN** at the top, paste the code and press **Connect**.
@@ -141,7 +157,8 @@ If the router doesn't open the ports, the **Internet** row says **not available*
 | Join code: "not available" | The built-in tunnel couldn't start (the reason is shown) | Friends can use the internet or VPN address. Check the log and try Start again. |
 | Friend: "A join code looks like 8FDDB-95969" | The code was not copied fully | Copy it again with **Copy code** |
 | Friend: "That's this PC's own join code" | You pasted your own code on the host PC | On the host PC, use **Join myself** instead |
-| Friend connects, but Content Manager shows the cars or track as missing | The friend doesn't have the same mods | The friend installs the same cars and track as the host |
+| Friend connects, but Content Manager shows the cars or track as missing | The friend doesn't have the same mods | The host shares them with **Share mods** and presses Start again, then the friend presses **Install** in Content Manager. Kunos DLC has to come from Steam. |
+| Friend: "Port 8082 is in use, so mods the host shares can't be downloaded" | Another program uses port `8082` on the friend's PC | Close that program and connect again. Joining itself still works. |
 | Friend can't join while hosting their own server | Joining uses local ports `9600` and `8081` | Stop the other server first |
 
 The log at the bottom of the window shows each step. If something fails, the reason is there.
@@ -169,6 +186,10 @@ also in the **Copy invite** text, for friends who type the address by hand or us
 Some internet providers share one public address between many customers. Then nobody outside can
 connect to you directly, and the internet link can't work. The join code still works.
 
+**Where do shared mods go on my PC?**
+AC Host packs them into `%LOCALAPPDATA%\AcHost\shared` and reuses the zip until the mod changes.
+You can delete that folder at any time.
+
 **Is the join code secret?**
 Anyone with your code can reach your server while it's running. Set a password if you only want
 your friends in.
@@ -177,7 +198,8 @@ your friends in.
 
 - Windows only.
 - Practice session only (no qualifying or race yet).
-- Friends need the same cars and tracks; missing mods are not downloaded for them.
+- Missing mods are only installed for friends if the host shares them (**Share mods**). Sharing
+  from the host's PC only works with the join code.
 - Ports are fixed at `9600` and `8081`.
 - The tunnel has not been tested across many different networks yet.
 - Invites only reach friends who have AC Host open (window or tray); they are not saved for later.

@@ -91,7 +91,7 @@ public static class ContentScanner
     private static string? ExistingOrNull(string path) => File.Exists(path) ? path : null;
 
     /// <summary>Reads one top-level property as text. Kunos/mod ui files are often slightly malformed.</summary>
-    private static string? ReadString(string file, string property)
+    internal static string? ReadString(string file, string property)
     {
         if (!File.Exists(file)) return null;
         try

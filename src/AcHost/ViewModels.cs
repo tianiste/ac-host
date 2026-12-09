@@ -31,6 +31,37 @@ public sealed record ProblemEntry(string Label, string Status, string Note, stri
 
 public sealed record JoinStep(string Number, string Text);
 
+/// <summary>One row of the Share mods drawer. Edits go straight into the saved ModShare.</summary>
+public sealed class ModShareItem
+{
+    private readonly ModShare _share;
+
+    public ModShareItem(string kind, string id, string name, ModShare share)
+    {
+        Kind = kind;
+        Id = id;
+        Name = name;
+        _share = share;
+    }
+
+    public string Kind { get; }
+    public string Id { get; }
+    public string Name { get; }
+    public string KindLabel => Kind == ContentShare.Tracks ? "TRACK" : "CAR";
+
+    public bool FromPc
+    {
+        get => _share.FromPc;
+        set => _share.FromPc = value;
+    }
+
+    public string Url
+    {
+        get => _share.Url;
+        set => _share.Url = value?.Trim() ?? "";
+    }
+}
+
 // Friends drawer rows
 public sealed record FriendView(ulong Id, string Name, string Code, string Status, Brush Dot, bool CanInvite, bool CanJoin);
 public sealed record PlayedView(ulong Id, string Name);

@@ -4,6 +4,30 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-09: Missing mods installed through Content Manager, shared from the host's PC or by link
+
+- **Context:** Friends who miss the host's track or a car can't join. The owner wants them to be
+  able to install the missing files.
+- **How others do it:** AssettoServer sends `cfg/cm_content/content.json` (a `url` and `version`
+  per car and for the track, read in v0.0.54's `ACServerConfiguration`) in `/api/details`, and
+  Content Manager shows Install. Public servers fill it with links; some server wrappers serve the
+  files themselves; big communities ship one mod pack.
+- **Options presented:** (1) the host pastes download links; (2) the host's PC serves the files
+  through the tunnel; both.
+- **Chosen by the owner:** Both. A link wins over sharing from the PC, as it works for everyone.
+- **Implementation:** `Content/ContentShare.cs` writes content.json on Start from the per-mod
+  settings (`ModShares` in settings.json). `Content/ContentServer.cs` is a small HTTP server on
+  `127.0.0.1:8082` that serves only the ticked mods by id, as zips laid out as
+  `content/<cars|tracks>/<id>/...`, cached in `%LOCALAPPDATA%\AcHost\shared` and rebuilt when the
+  folder's file count, size or newest write time changes. The tunnel carries it on ZeroTier port
+  9614 (9613 is FriendLink) to the joiner's `127.0.0.1:8082`, the URL written in content.json.
+- **Kunos content** is never offered: ids starting with `ks_`, plus the launch cars and tracks
+  listed in `Content/KunosContent.cs` (checked against a real install: exactly the non-`ks_` cars
+  without an author field).
+- **Verified on one PC:** content.json contents, AssettoServer v0.0.54 passing it through
+  `/api/details`, zip download, cache, `Range` resume, and 404 for unshared ids and path tricks.
+  **Not verified yet:** Content Manager installing from the tunnel URL on a second PC.
+
 ## 2026-12-08: Password in invite links
 
 - **Context:** Friends had to type the server password after clicking an invite link.

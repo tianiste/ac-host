@@ -15,21 +15,23 @@ public sealed record ServerInfo(string Name, string Track, int Clients, int MaxC
 public sealed class TunnelJoin : IDisposable
 {
     private readonly IPAddress _host;
-    private readonly int _httpPort, _gamePort;
+    private readonly int _httpPort, _gamePort, _contentPort;
     private readonly List<Thread> _threads = new();
     private readonly ConcurrentDictionary<TcpPipe, byte> _pipes = new();
     private readonly ConcurrentDictionary<EndPoint, ZtSocket> _udp = new();
-    private TcpListener? _httpListener, _gameListener;
+    private TcpListener? _httpListener, _gameListener, _contentListener;
     private Socket? _udpLocal;
     private volatile bool _running;
 
     public event Action<string>? Log;
 
-    public TunnelJoin(ulong hostNodeId, int httpPort, int gamePort)
+    /// <param name="contentPort">Where the host's shared mods appear on this PC, for Content Manager's Install.</param>
+    public TunnelJoin(ulong hostNodeId, int httpPort, int gamePort, int contentPort)
     {
         _host = ZtService.AddressOf(hostNodeId);
         _httpPort = httpPort;
         _gamePort = gamePort;
+        _contentPort = contentPort;
     }
 
     /// <summary>Opens the local ports. Throws if another program already uses them.</summary>
@@ -51,9 +53,22 @@ public sealed class TunnelJoin : IDisposable
                 $"Port {_gamePort} or {_httpPort} is already in use on this PC. Stop any AC server running here and try again.");
         }
 
+        // Shared mods are optional: joining still works if this port is taken.
+        try
+        {
+            _contentListener = new TcpListener(IPAddress.Loopback, _contentPort);
+            _contentListener.Start();
+        }
+        catch (SocketException)
+        {
+            _contentListener = null;
+            Log?.Invoke($"Port {_contentPort} is in use, so mods the host shares can't be downloaded. Joining still works.");
+        }
+
         _running = true;
         Spawn(() => AcceptLoop(_httpListener, ZtService.HttpPort), "join-http");
         Spawn(() => AcceptLoop(_gameListener, ZtService.GameTcpPort), "join-tcp");
+        if (_contentListener is { } content) Spawn(() => AcceptLoop(content, ZtService.ContentPort), "join-content");
         Spawn(UdpLoop, "join-udp");
     }
 
@@ -176,6 +191,7 @@ public sealed class TunnelJoin : IDisposable
         _running = false;
         try { _httpListener?.Stop(); } catch (Exception) { }
         try { _gameListener?.Stop(); } catch (Exception) { }
+        try { _contentListener?.Stop(); } catch (Exception) { }
         try { _udpLocal?.Dispose(); } catch (Exception) { }
         foreach (var t in _threads) t.Join(2000);
         foreach (var p in _pipes.Keys) p.Stop();

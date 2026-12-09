@@ -11,9 +11,12 @@ namespace AcHost.Tunnel;
 /// </summary>
 public static class ZtService
 {
-    /// <summary>Ad-hoc networks only carry TCP/UDP for ports in their range; the tunnel uses 9610-9612.</summary>
+    /// <summary>
+    /// Ad-hoc networks only carry TCP/UDP for ports in their range. The tunnel uses 9610-9612 for the
+    /// server, 9613 for friends (FriendLink) and 9614 for shared mods.
+    /// </summary>
     public const ushort PortRangeStart = 9600, PortRangeEnd = 9699;
-    public const int HttpPort = 9610, GameTcpPort = 9611, GameUdpPort = 9612;
+    public const int HttpPort = 9610, GameTcpPort = 9611, GameUdpPort = 9612, ContentPort = 9614;
 
     private static ZeroTier.Core.Node? _node;
     private static readonly SemaphoreSlim StartLock = new(1, 1);
