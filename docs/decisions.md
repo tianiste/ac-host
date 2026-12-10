@@ -4,6 +4,24 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-10: Sharing mods from the host's PC switched off (links only)
+
+- **Context:** In 0.5.0 a friend's Content Manager downloading a mod shared from the host's PC
+  crashed the host's AC Host (access violation in libzt.DLL).
+- **Cause:** libzt 1.8.4 (the newest NuGet package; upstream 1.8.10 has no TCP fixes) can't carry
+  bulk TCP. Reproduced with two tunnel nodes on one PC: the receiver stops at about 80 to 250 KB
+  while the sender has more queued, then the process crashes in `zts_bsd_send` or `zts_bsd_close`.
+  Same with blocking sends, paced sends, a warmed-up direct path, and small `Range` pieces over
+  fresh connections. Game traffic (UDP, small TCP) was never affected.
+- **Also fixed:** libzt on Windows reports a full send buffer as errno 140 (MSVC's EWOULDBLOCK),
+  not 11; `ZtSocket` treated it as a dead connection. The file server now answers `bytes=N-M`
+  ranges too.
+- **Options presented:** (1) links only for now; (2) a reliable file transfer over the tunnel's
+  UDP, bigger work and needs a two-PC test.
+- **Chosen by the owner:** Links only for now. `ContentShare.PcSharingAvailable` is false, the
+  "Share from my PC" tick is hidden, and content.json only carries links, so the file server and
+  tunnel port 9614 stay closed. Saved ticks are kept for when it comes back.
+
 ## 2026-12-09: Missing mods installed through Content Manager, shared from the host's PC or by link
 
 - **Context:** Friends who miss the host's track or a car can't join. The owner wants them to be

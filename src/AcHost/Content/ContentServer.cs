@@ -73,7 +73,7 @@ public sealed class ContentServer : IDisposable
             stream.ReadTimeout = 15000;
             var request = ReadHead(stream);
             if (request is null) return;
-            var (method, path, rangeStart) = request.Value;
+            var (method, path, rangeStart, rangeEnd) = request.Value;
 
             if (method is not ("GET" or "HEAD") || !TryFind(path, out var item))
             {
@@ -92,14 +92,16 @@ public sealed class ContentServer : IDisposable
             using var file = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read);
             var length = file.Length;
             var start = rangeStart is { } r && r > 0 && r < length ? r : 0;
-            var status = start > 0 ? "206 Partial Content" : "200 OK";
+            var end = rangeEnd is { } e && e >= start && e < length - 1 ? e : length - 1;
+            var partial = start > 0 || end < length - 1;
+            var status = partial ? "206 Partial Content" : "200 OK";
             var head = new StringBuilder()
                 .Append($"HTTP/1.1 {status}\r\n")
                 .Append("Content-Type: application/zip\r\n")
                 .Append($"Content-Disposition: attachment; filename=\"{Uri.EscapeDataString(item.Id)}.zip\"\r\n")
                 .Append("Accept-Ranges: bytes\r\n")
-                .Append($"Content-Length: {length - start}\r\n");
-            if (start > 0) head.Append($"Content-Range: bytes {start}-{length - 1}/{length}\r\n");
+                .Append($"Content-Length: {end - start + 1}\r\n");
+            if (partial) head.Append($"Content-Range: bytes {start}-{end}/{length}\r\n");
             head.Append("Connection: close\r\n\r\n");
             var headBytes = Encoding.ASCII.GetBytes(head.ToString());
             stream.Write(headBytes);
@@ -107,8 +109,16 @@ public sealed class ContentServer : IDisposable
 
             if (start == 0) Log?.Invoke($"A friend is downloading {item.Name} ({Size(length)}).");
             file.Position = start;
-            file.CopyTo(stream, 1 << 16);
-            Log?.Invoke($"A friend finished downloading {item.Name}.");
+            var left = end - start + 1;
+            var buf = new byte[1 << 16];
+            while (left > 0)
+            {
+                var n = file.Read(buf, 0, (int)Math.Min(buf.Length, left));
+                if (n <= 0) break;
+                stream.Write(buf, 0, n);
+                left -= n;
+            }
+            if (end == length - 1) Log?.Invoke($"A friend finished downloading {item.Name}.");
         }
         catch (Exception) { /* friend went away mid-download */ }
     }
@@ -123,8 +133,8 @@ public sealed class ContentServer : IDisposable
         return _items.TryGetValue(ContentShare.Key(parts[0], id), out item!);
     }
 
-    /// <summary>Reads the request line and headers. Returns method, path and the start of a "bytes=N-" range.</summary>
-    private static (string Method, string Path, long? RangeStart)? ReadHead(Stream stream)
+    /// <summary>Reads the request line and headers. Returns method, path and a "bytes=N-" or "bytes=N-M" range.</summary>
+    private static (string Method, string Path, long? RangeStart, long? RangeEnd)? ReadHead(Stream stream)
     {
         var buf = new byte[8192];
         var n = 0;
@@ -139,14 +149,18 @@ public sealed class ContentServer : IDisposable
         var first = lines[0].Split(' ');
         if (first.Length < 2) return null;
 
-        long? range = null;
+        long? start = null, end = null;
         foreach (var line in lines.Skip(1))
         {
             if (!line.StartsWith("Range:", StringComparison.OrdinalIgnoreCase)) continue;
             var value = line[6..].Trim();
-            if (value.StartsWith("bytes=") && value.EndsWith('-') && long.TryParse(value[6..^1], out var s)) range = s;
+            if (!value.StartsWith("bytes=") || value.Contains(',')) continue;
+            var dash = value.IndexOf('-');
+            if (dash < 7 || !long.TryParse(value[6..dash], out var s)) continue;
+            start = s;
+            if (dash < value.Length - 1 && long.TryParse(value[(dash + 1)..], out var e)) end = e;
         }
-        return (first[0].ToUpperInvariant(), first[1], range);
+        return (first[0].ToUpperInvariant(), first[1], start, end);
     }
 
     private static void WriteStatus(Stream stream, string status, string message)

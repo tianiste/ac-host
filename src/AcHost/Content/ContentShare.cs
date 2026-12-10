@@ -28,6 +28,13 @@ public static class ContentShare
 {
     public const string Cars = "cars", Tracks = "tracks";
 
+    /// <summary>
+    /// Serving mods from this PC through the tunnel. Off since 0.5.1: libzt's TCP stalls after a few
+    /// hundred KB and then crashes the process, so only download links are offered until file
+    /// transfer runs over the tunnel's UDP. See docs/decisions.md (2026-12-10).
+    /// </summary>
+    public static readonly bool PcSharingAvailable = false;
+
     public static string Key(string kind, string id) => $"{kind}/{id}".ToLowerInvariant();
 
     /// <summary>Where a friend's Content Manager downloads a mod served by this PC (through their tunnel).</summary>
@@ -52,7 +59,7 @@ public static class ContentShare
         {
             if (!shares.TryGetValue(Key(kind, id), out var share)) return null;
             if (IsLink(share.Url)) return share.Url.Trim();
-            if (!share.FromPc || !servedFromPc) return null;
+            if (!PcSharingAvailable || !share.FromPc || !servedFromPc) return null;
             served.Add(new SharedItem(kind, id, name, Path.Combine(acPath, "content", kind, id)));
             return LocalUrl(contentPort, kind, id);
         }

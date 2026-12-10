@@ -637,11 +637,8 @@
                                                                TextTrimming="CharacterEllipsis" Margin="0,0,60,0" ToolTip="{Binding Id, Mode=OneWay}"/>
                                                     <TextBlock Text="{Binding KindLabel, Mode=OneWay}" Style="{StaticResource MonoSm}" HorizontalAlignment="Right"/>
                                                 </Grid>
-                                                <CheckBox IsChecked="{Binding FromPc, Mode=TwoWay}" Margin="-8,6,0,0">
-                                                    <TextBlock TextWrapping="Wrap">Share from my PC (friends who join with the code)</TextBlock>
-                                                </CheckBox>
-                                                <TextBox Text="{Binding Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" FontSize="12" Margin="0,6,0,0"
-                                                         Tag="Or paste a download link (works for everyone)"/>
+                                                <TextBox Text="{Binding Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" FontSize="12" Margin="0,8,0,0"
+                                                         Tag="Paste a download link (Google Drive, Mega, Dropbox...)"/>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>

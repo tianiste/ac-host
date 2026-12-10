@@ -72,14 +72,13 @@ in one click later.
 
 ### Share mods with friends who don't have them
 
-Press **Share mods** in Setup. For each modded car and the track you picked, choose how friends
-who miss it can get it:
+Press **Share mods** in Setup. For each modded car and the track you picked, paste a download
+link (Google Drive, Mega, Dropbox, the mod's own page...). This works for everyone, also friends
+who join with the internet link.
 
-- **Share from my PC:** AC Host packs the mod and sends it to friends through the built-in tunnel.
-  Nothing to upload, but it only works for friends who join with the code, and it goes at your
-  upload speed. The first time, packing a big track can take a minute.
-- **Download link:** paste a link (Google Drive, Mega, the mod's own page...). This works for
-  everyone, also friends who join with the internet link. When both are set, the link is used.
+> Sharing a mod straight from your PC (version 0.5.0) is switched off since 0.5.1: the tunnel
+> library crashed AC Host during downloads. It will come back once files go over the tunnel another
+> way. Until then, upload the mod's zip somewhere and paste the link.
 
 When a friend opens your server in Content Manager and misses one of these, Content Manager shows
 **Install** and does the rest. Kunos cars and tracks are never shared: friends get those from Steam.
@@ -198,8 +197,8 @@ your friends in.
 
 - Windows only.
 - Practice session only (no qualifying or race yet).
-- Missing mods are only installed for friends if the host shares them (**Share mods**). Sharing
-  from the host's PC only works with the join code.
+- Missing mods are only installed for friends if the host pastes a download link for them
+  (**Share mods**). Sharing straight from the host's PC is switched off for now.
 - Ports are fixed at `9600` and `8081`.
 - The tunnel has not been tested across many different networks yet.
 - Invites only reach friends who have AC Host open (window or tray); they are not saved for later.

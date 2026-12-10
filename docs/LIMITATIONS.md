@@ -13,10 +13,7 @@ limitation when it is found; remove it when it is fixed.
 | Friends list lives on one PC | A new PC or reinstall starts with an empty list and a new join code | No accounts; identity is the tunnel node in `%LOCALAPPDATA%\AcHost` | 2026-12-08 |
 | Host ports are fixed at 9600/8081 | Joiners assume these ports | No port settings in the UI yet | 2026-12-08 |
 | The join code does not carry the password | Friends who join with the code type the password in Content Manager (it is in the "Copy invite" text) | The code is the tunnel node id only | 2026-12-08 |
-| Mods shared from the host's PC only reach friends who join with the code | Friends on the internet link or a VPN address need a download link instead | The file server is only reachable through the tunnel | 2026-12-09 |
-| Sharing mods from the PC is not tested between two PCs yet | Content Manager's Install from a tunnel URL is unproven. The file server, the zips and AssettoServer passing the links on were tested on one PC. | Needs a test with a friend | 2026-12-09 |
-| A joiner needs local port 8082 free to download shared mods | If it is taken, joining works but Install fails | The tunnel mirrors the host's file server on 127.0.0.1:8082 | 2026-12-09 |
-| The first download of a big shared mod waits for it to be packed | Content Manager may wait a minute or more on a large track | Zips are packed in the background on Start, then cached until the mod changes | 2026-12-09 |
+| Mods can't be shared straight from the host's PC | The host has to upload each mod and paste a download link in **Share mods** | libzt's TCP stalls after a few hundred KB and then crashes AC Host. Needs file transfer over the tunnel's UDP. | 2026-12-10 |
 | Kunos content is recognised by id | A mod that uses a `ks_` id, or a launch car's id, can't be shared | No reliable marker in the files; Kunos ui files have no author | 2026-12-09 |
 | No public IP shown when UPnP fails | People who forward ports by hand must look up their IP themselves | Would need an external IP lookup service | 2026-12-08 |
 | Practice session only | No qualifying or race sessions | v1 scope | 2026-12-08 |
