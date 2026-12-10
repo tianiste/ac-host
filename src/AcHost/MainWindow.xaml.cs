@@ -772,10 +772,14 @@ public partial class MainWindow : Window
         ModShareAllButton.Visibility = ContentShare.PcSharingAvailable && mods.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         ModShareHint.Margin = new Thickness(0, 0, ModShareAllButton.Visibility == Visibility.Visible ? 140 : 0, 0);
         ModShareHint.Text = !ContentShare.PcSharingAvailable
-            ? "Upload each mod's zip somewhere friends can download it, and paste the link. Sharing straight from your PC is off for now: it crashed AC Host."
+            ? "Make one pack for all the mods, or paste a link for each. Sharing straight from your PC is off for now: it crashed AC Host."
             : TunnelCheck.IsChecked == true
                 ? "From my PC: friends download through the tunnel, at your upload speed. A link wins when both are set."
                 : "Share from my PC needs the built-in tunnel, which is off. Only download links are used.";
+        ModPackCard.Visibility = mods.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!_packing) ModPackStatus.Text = "";
+        var urls = mods.Select(m => m.Url).Distinct().ToList();
+        ModPackLinkBox.Text = mods.Count > 1 && urls.Count == 1 ? urls[0] : "";
         ModShareKunos.Text = kunos == 0 ? ""
             : $"{kunos} Kunos {(kunos == 1 ? "item is" : "items are")} not listed: friends need {(kunos == 1 ? "it" : "them")} from Steam.";
         ModShareOverlay.Visibility = Visibility.Visible;
@@ -788,6 +792,59 @@ public partial class MainWindow : Window
         foreach (var m in mods) m.FromPc = on;
         ModShareList.ItemsSource = null; // rows don't raise change events; rebind to show the ticks
         ModShareList.ItemsSource = mods;
+    }
+
+    private bool _packing;
+
+    private async void MakeModPack_Click(object sender, RoutedEventArgs e)
+    {
+        if (_packing || ModShareList.ItemsSource is not List<ModShareItem> { Count: > 0 } mods) return;
+        var track = TrackCombo.SelectedItem as TrackInfo;
+        var dialog = new SaveFileDialog
+        {
+            Title = "Save the mod pack",
+            Filter = "Zip file (*.zip)|*.zip",
+            FileName = ModPack.DefaultFileName(track?.Name ?? ""),
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        var items = mods.Select(m => (m.Kind, m.Id, m.Name)).ToList();
+        if (_saved.AcPath is not { } acPath) { Warn("Pick your assettocorsa folder first."); return; }
+        var path = dialog.FileName;
+        var done = 0;
+        var progress = new Progress<string>(name =>
+            ModPackStatus.Text = $"Packing {name} ({++done} of {items.Count})...");
+        _packing = true;
+        ModPackButton.IsEnabled = false;
+        try
+        {
+            var size = await Task.Run(() => ModPack.Create(path, acPath, items, progress));
+            ModPackStatus.Text = $"Saved {Path.GetFileName(path)} ({size / (double)(1L << 20):F0} MB). Upload it, then paste its link below.";
+            AppendLog($"Mod pack saved to {path}.");
+            try { Process.Start("explorer.exe", $"/select,\"{path}\""); } catch (Exception) { }
+        }
+        catch (Exception ex)
+        {
+            ModPackStatus.Text = "";
+            Warn($"Couldn't make the pack: {ex.Message}");
+        }
+        finally
+        {
+            _packing = false;
+            ModPackButton.IsEnabled = true;
+        }
+    }
+
+    private void UseModPackLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (ModShareList.ItemsSource is not List<ModShareItem> mods) return;
+        var link = ModPackLinkBox.Text.Trim();
+        if (!ContentShare.IsLink(link)) { Warn("Paste a link that starts with http:// or https://."); return; }
+        foreach (var m in mods) m.Url = link;
+        ModShareList.ItemsSource = null; // rows don't raise change events; rebind to show the links
+        ModShareList.ItemsSource = mods;
+        ModPackStatus.Text = $"All {mods.Count} mod{(mods.Count == 1 ? "" : "s")} use the pack's link.";
     }
 
     private void CloseModShare_Click(object sender, RoutedEventArgs e)

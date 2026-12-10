@@ -14,6 +14,7 @@ limitation when it is found; remove it when it is fixed.
 | Host ports are fixed at 9600/8081 | Joiners assume these ports | No port settings in the UI yet | 2026-12-08 |
 | The join code does not carry the password | Friends who join with the code type the password in Content Manager (it is in the "Copy invite" text) | The code is the tunnel node id only | 2026-12-08 |
 | Mods can't be shared straight from the host's PC | The host has to upload each mod and paste a download link in **Share mods** | libzt's TCP stalls after a few hundred KB and then crashes AC Host. Needs file transfer over the tunnel's UDP. | 2026-12-10 |
+| A mod pack's link is given for each mod in it | A friend missing several mods may download the whole pack more than once if Content Manager installs them one by one. Dragging the pack onto Content Manager installs everything at once. | content.json has one link per car and for the track, no pack entry. Not tested with Content Manager yet. | 2026-12-10 |
 | Kunos content is recognised by id | A mod that uses a `ks_` id, or a launch car's id, can't be shared | No reliable marker in the files; Kunos ui files have no author | 2026-12-09 |
 | No public IP shown when UPnP fails | People who forward ports by hand must look up their IP themselves | Would need an external IP lookup service | 2026-12-08 |
 | Practice session only | No qualifying or race sessions | v1 scope | 2026-12-08 |

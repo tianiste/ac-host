@@ -72,9 +72,16 @@ in one click later.
 
 ### Share mods with friends who don't have them
 
-Press **Share mods** in Setup. For each modded car and the track you picked, paste a download
-link (Google Drive, Mega, Dropbox, the mod's own page...). This works for everyone, also friends
-who join with the internet link.
+Press **Share mods** in Setup. The easiest way is **one pack, one link**:
+
+1. Press **Make a pack...** and save the zip. AC Host puts the track and every modded car you
+   picked in it, laid out the way Content Manager installs them.
+2. Upload the zip (Google Drive, Mega, Dropbox...) and copy a link anyone can open.
+3. Paste the link and press **Use for all**, then **Start**.
+
+You can also paste a separate link for each mod, for example the mod's own download page. Links
+work for everyone, also friends who join with the internet link. Friends can drag the pack onto
+Content Manager's window too, to install everything in one go.
 
 > Sharing a mod straight from your PC (version 0.5.0) is switched off since 0.5.1: the tunnel
 > library crashed AC Host during downloads. It will come back once files go over the tunnel another
