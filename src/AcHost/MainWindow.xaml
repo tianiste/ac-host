@@ -626,6 +626,31 @@
                         <StackPanel Margin="16">
                             <TextBlock x:Name="ModShareEmpty" Style="{StaticResource BodySm}" TextWrapping="Wrap"
                                        Text="No mods picked. Pick a track and cars in Setup first."/>
+                            <Border x:Name="ModPackCard" Background="{StaticResource Surf}" BorderBrush="{StaticResource OutlineVariant}"
+                                    BorderThickness="1" CornerRadius="3" Margin="0,0,0,20" Padding="12">
+                                <StackPanel>
+                                    <TextBlock Text="One pack, one link" Style="{StaticResource TitleMd}" FontWeight="Bold"/>
+                                    <TextBlock Style="{StaticResource BodySm}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="Put all these mods in one zip. Upload it (Google Drive, Mega, Dropbox...), paste its link here, and every mod below uses it."/>
+                                    <DockPanel Margin="0,10,0,0">
+                                        <Button x:Name="ModPackButton" DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Padding="10,6"
+                                                Click="MakeModPack_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xe2c4;" Margin="0,0,6,0"/>
+                                                <TextBlock Text="Make a pack..."/>
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock x:Name="ModPackStatus" Style="{StaticResource BodySm}" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,8,0,0">
+                                        <Button DockPanel.Dock="Right" Content="Use for all" Style="{StaticResource PrimaryButton}" Padding="10,6"
+                                                Margin="8,0,0,0" Click="UseModPackLink_Click"/>
+                                        <TextBox x:Name="ModPackLinkBox" FontSize="12" VerticalContentAlignment="Center"
+                                                 Tag="Paste the pack's download link"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
                             <ItemsControl x:Name="ModShareList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>

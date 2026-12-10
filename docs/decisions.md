@@ -4,6 +4,15 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-10: One mod pack, one link
+
+- **Context:** With sharing from the PC switched off, the host had to upload every mod and paste a
+  link for each. The owner asked for one zip of all picked mods and one link.
+- **Implementation:** `Content/ModPack.cs` zips the picked track and non-Kunos cars as
+  `content/<cars|tracks>/<id>/...` (the layout Content Manager installs from) to a file the host
+  picks. **Use for all** writes the pasted link into every mod's link, so content.json and the
+  rest stay as they were.
+
 ## 2026-12-10: Sharing mods from the host's PC switched off (links only)
 
 - **Context:** In 0.5.0 a friend's Content Manager downloading a mod shared from the host's PC
