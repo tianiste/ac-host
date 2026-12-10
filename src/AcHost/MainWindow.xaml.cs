@@ -753,7 +753,8 @@ public partial class MainWindow : Window
         if (ModShareSummary is null || ModShareOverlay is null || ModShareOverlay.Visibility == Visibility.Visible) return;
         var (mods, _) = PickedMods();
         PruneModShares();
-        var shared = mods.Count(m => ContentShare.IsLink(m.Url) || (m.FromPc && TunnelCheck.IsChecked == true));
+        var shared = mods.Count(m => ContentShare.IsLink(m.Url) ||
+                                     (ContentShare.PcSharingAvailable && m.FromPc && TunnelCheck.IsChecked == true));
         ModShareSummary.Text = mods.Count == 0
             ? "No mods picked. Kunos cars and tracks come from Steam."
             : shared == 0
@@ -768,10 +769,13 @@ public partial class MainWindow : Window
         var (mods, kunos) = PickedMods();
         ModShareList.ItemsSource = mods;
         ModShareEmpty.Visibility = mods.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ModShareAllButton.Visibility = mods.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        ModShareHint.Text = TunnelCheck.IsChecked == true
-            ? "From my PC: friends download through the tunnel, at your upload speed. A link wins when both are set."
-            : "Share from my PC needs the built-in tunnel, which is off. Only download links are used.";
+        ModShareAllButton.Visibility = ContentShare.PcSharingAvailable && mods.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ModShareHint.Margin = new Thickness(0, 0, ModShareAllButton.Visibility == Visibility.Visible ? 140 : 0, 0);
+        ModShareHint.Text = !ContentShare.PcSharingAvailable
+            ? "Upload each mod's zip somewhere friends can download it, and paste the link. Sharing straight from your PC is off for now: it crashed AC Host."
+            : TunnelCheck.IsChecked == true
+                ? "From my PC: friends download through the tunnel, at your upload speed. A link wins when both are set."
+                : "Share from my PC needs the built-in tunnel, which is off. Only download links are used.";
         ModShareKunos.Text = kunos == 0 ? ""
             : $"{kunos} Kunos {(kunos == 1 ? "item is" : "items are")} not listed: friends need {(kunos == 1 ? "it" : "them")} from Steam.";
         ModShareOverlay.Visibility = Visibility.Visible;

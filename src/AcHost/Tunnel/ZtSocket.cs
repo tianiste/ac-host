@@ -18,7 +18,10 @@ public sealed class ZtSocket : IDisposable
     private const int AfInet6 = 10, SockStream = 1, SockDgram = 2, IpProtoTcp = 6, IpProtoUdp = 17;
     private const int MsgDontWait = 0x08;
     private const short PollIn = 0x001, PollErr = 0x004, PollNval = 0x008, PollHup = 0x200;
-    private const int EAgain = 11;
+    // "Try again later": libzt on Windows uses MSVC's errno values, where EWOULDBLOCK (140) differs
+    // from EAGAIN (11). A full send buffer reports 140, so both must be treated the same.
+    private const int EAgain = 11, EWouldBlock = 140;
+    private static bool WouldBlock(int err) => err is EAgain or EWouldBlock;
     private const int SockaddrIn6Size = 28;
 
     private readonly object _gate = new();
@@ -100,7 +103,7 @@ public sealed class ZtSocket : IDisposable
             if (n < 0) err = Native.zts_errno_get();
         }
         if (n >= 0) return n;
-        if (err == EAgain) return -1;
+        if (WouldBlock(err)) return -1;
         return 0; // reset or other error: treat as closed
     }
 
@@ -117,7 +120,7 @@ public sealed class ZtSocket : IDisposable
                 if (n < 0) err = Native.zts_errno_get();
             }
             if (n > 0) { offset += n; count -= n; continue; }
-            if (n < 0 && err == EAgain) { Thread.Sleep(1); continue; } // send buffer full
+            if (n < 0 && WouldBlock(err)) { Thread.Sleep(1); continue; } // send buffer full
             return false;
         }
         return true;
