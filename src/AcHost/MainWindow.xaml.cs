@@ -37,6 +37,9 @@ public partial class MainWindow : Window
     private bool _confirmingClose, _sessionEnding;
     private CancellationTokenSource? _cancel; // set while a start or a connect can be cancelled
     private long _cancelSince;
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(700) };
+    // Until these are true, the fields don't show the saved values yet and must not overwrite them.
+    private bool _settingsShown, _contentShown, _carsChanged;
     private TunnelHost? _tunnelHost;
     private TunnelJoin? _tunnelJoin;
     private ContentServer? _contentServer;
@@ -57,6 +60,7 @@ public partial class MainWindow : Window
         _server.Exited += code => Dispatcher.BeginInvoke(() => OnServerExited(code));
         _ports.Log += line => Dispatcher.BeginInvoke(() => AppendLog(line));
         _joinTimer.Tick += async (_, _) => await JoinTickAsync();
+        _saveTimer.Tick += (_, _) => SaveSetup();
         // Windows is shutting down or logging off: close without asking anything.
         Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
     }
@@ -83,6 +87,7 @@ public partial class MainWindow : Window
         MinutesBox.Text = _saved.Host.SessionMinutes.ToString();
         TunnelCheck.IsChecked = _saved.TunnelEnabled;
         JoinCodeBox.Text = _saved.LastJoinCode ?? "";
+        _settingsShown = true;
         ShowPresetBadge(_saved.ActivePreset);
         RefreshPresets();
         ApplyMode();
@@ -108,6 +113,7 @@ public partial class MainWindow : Window
             _quitting = false; // the next X hides to the tray again
             return;
         }
+        if (_saveTimer.IsEnabled) SaveSetup(); // a change still waiting to be saved
         _joinTimer.Stop();
         _stopRequested = true;
         _server.Stop();
@@ -166,10 +172,54 @@ public partial class MainWindow : Window
         catch (Exception) { }
     }
 
+    // ---------- saving the setup ----------
+
+    private void Setup_Changed(object sender, TextChangedEventArgs e) => SetupChanged();
+
+    /// <summary>Saves shortly after the last change, not on every key press.</summary>
+    private void SetupChanged()
+    {
+        if (!_settingsShown) return;
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void SaveSetup()
+    {
+        _saveTimer.Stop();
+        if (!_settingsShown) return;
+
+        var host = _saved.Host;
+        host.ServerName = ServerNameBox.Text;
+        host.Password = PasswordInput.Text.Trim();
+        // A number that is half typed or out of range keeps the last good one.
+        if (int.TryParse(SlotsBox.Text, out var slots) && slots >= 1) host.Slots = slots;
+        if (int.TryParse(MinutesBox.Text, out var minutes) && minutes >= 5) host.SessionMinutes = minutes;
+        _saved.TunnelEnabled = TunnelCheck.IsChecked == true;
+
+        if (_contentShown)
+        {
+            _saved.AcPath = AcPathBox.Text;
+            // No selection means the saved track isn't installed here: keep it.
+            if (TrackCombo.SelectedItem is TrackInfo track)
+            {
+                _saved.TrackId = track.Id;
+                _saved.TrackLayout = track.Layout;
+            }
+            // Only once the user picks cars: saved cars that aren't installed here are not forgotten before that.
+            if (_carsChanged) _saved.CarIds = _cars.Where(c => c.IsSelected).Select(c => c.Id).ToList();
+        }
+
+        try { SettingsStore.Save(_saved); }
+        catch (Exception ex) { AppendLog("Could not save your settings: " + ex.Message); }
+    }
+
     // ---------- content ----------
 
     private async Task LoadContentAsync(string acPath)
     {
+        if (_saveTimer.IsEnabled) SaveSetup(); // the new list is ticked from the saved cars and track
+        _contentShown = false;
         AcPathBox.Text = acPath;
         SetupPanel.IsEnabled = false;
         AppendLog($"Reading cars and tracks from {acPath}...");
@@ -180,7 +230,13 @@ public partial class MainWindow : Window
 
             _cars.Clear();
             var wanted = new HashSet<string>(_saved.CarIds, StringComparer.OrdinalIgnoreCase);
-            foreach (var c in cars) _cars.Add(new CarItem(c) { IsSelected = wanted.Contains(c.Id) });
+            foreach (var c in cars)
+            {
+                var item = new CarItem(c) { IsSelected = wanted.Contains(c.Id) };
+                item.PropertyChanged += (_, _) => { _carsChanged = true; SetupChanged(); };
+                _cars.Add(item);
+            }
+            _carsChanged = false;
             _carView = CollectionViewSource.GetDefaultView(_cars);
             _carView.Filter = FilterCar;
             CarList.ItemsSource = _carView;
@@ -190,6 +246,8 @@ public partial class MainWindow : Window
 
             AppendLog($"Found {cars.Count} cars and {tracks.Count} track layouts.");
             UpdateCarCount();
+            _contentShown = true;
+            SaveSetup(); // remembers the folder
         }
         catch (Exception ex)
         {
@@ -216,7 +274,6 @@ public partial class MainWindow : Window
             Warn("That folder has no content\\cars and content\\tracks. Pick the assettocorsa folder.");
             return;
         }
-        _saved.AcPath = dialog.FolderName;
         await LoadContentAsync(dialog.FolderName);
     }
 
@@ -244,9 +301,14 @@ public partial class MainWindow : Window
             ? $"Player slots (track max {p})"
             : "Player slots";
         UpdateHeader();
+        SetupChanged();
     }
 
-    private void Header_Changed(object sender, TextChangedEventArgs e) => UpdateHeader();
+    private void Header_Changed(object sender, TextChangedEventArgs e)
+    {
+        UpdateHeader();
+        SetupChanged();
+    }
 
     private void UpdateHeader()
     {
@@ -884,7 +946,11 @@ public partial class MainWindow : Window
                 : $"{shared} of {mods.Count} mod{(mods.Count == 1 ? "" : "s")} can be installed by friends who miss them.";
     }
 
-    private void TunnelCheck_Changed(object sender, RoutedEventArgs e) => UpdateModShareSummary();
+    private void TunnelCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        UpdateModShareSummary();
+        SetupChanged();
+    }
 
     private void OpenModShare_Click(object sender, RoutedEventArgs e)
     {
@@ -987,7 +1053,8 @@ public partial class MainWindow : Window
 
     private void OpenPresets_Click(object sender, RoutedEventArgs e)
     {
-        if (_hosting) { Warn("Stop the server before loading a preset."); return; }
+        // Also while starting: a preset would change the settings the start is using.
+        if (_hosting || _starting) { Warn("Stop the server before loading a preset."); return; }
         RefreshPresets();
         PresetNameBox.Text = _saved.ActivePreset ?? "";
         PresetsOverlay.Visibility = Visibility.Visible;

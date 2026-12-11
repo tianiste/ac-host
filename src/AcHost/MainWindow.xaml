@@ -220,7 +220,7 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Password (optional)" Style="{StaticResource LabelMd}"/>
-                                        <TextBox x:Name="PasswordInput" Tag="No password"/>
+                                        <TextBox x:Name="PasswordInput" Tag="No password" TextChanged="Setup_Changed"/>
                                     </StackPanel>
                                 </Grid>
 
@@ -236,11 +236,11 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock x:Name="SlotsLabel" Text="Player slots" Style="{StaticResource LabelMd}"/>
-                                        <TextBox x:Name="SlotsBox" Style="{StaticResource MonoInput}" Text="8"/>
+                                        <TextBox x:Name="SlotsBox" Style="{StaticResource MonoInput}" Text="8" TextChanged="Setup_Changed"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Session length (minutes)" Style="{StaticResource LabelMd}"/>
-                                        <TextBox x:Name="MinutesBox" Style="{StaticResource MonoInput}" Text="120"/>
+                                        <TextBox x:Name="MinutesBox" Style="{StaticResource MonoInput}" Text="120" TextChanged="Setup_Changed"/>
                                     </StackPanel>
                                 </Grid>
 
