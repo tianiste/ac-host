@@ -304,6 +304,7 @@ public partial class MainWindow : Window
 
     private void SetHostState(HostState state, string? detail = null)
     {
+        UpdateDrivers(state);
         switch (state)
         {
             case HostState.Offline:

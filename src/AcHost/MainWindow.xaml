@@ -473,8 +473,51 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Drivers (host, while running) and log -->
+                        <Grid Grid.Row="4">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Border x:Name="DriversCard" Style="{StaticResource Card}" Margin="0,0,0,16" MaxHeight="200" Visibility="Collapsed">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                                    <TextBlock Text="DRIVERS" Style="{StaticResource HeadlineMd}"/>
+                                    <Border x:Name="DriverCountTag" Style="{StaticResource Tag}" Margin="8,0,0,0" Visibility="Collapsed">
+                                        <TextBlock x:Name="DriverCountText" Style="{StaticResource MonoSm}" Foreground="{StaticResource Secondary}"/>
+                                    </Border>
+                                </StackPanel>
+                                <Grid Margin="0,8,0,0">
+                                    <ScrollViewer x:Name="DriverScroll" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="DriverList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,3">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Ellipse Width="8" Height="8" Fill="{StaticResource Secondary}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource LabelLg}"
+                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name, Mode=OneWay}"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Car, Mode=OneWay}" Style="{StaticResource BodySm}" Margin="12,0,8,0"
+                                                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                                   ToolTip="{Binding Car, Mode=OneWay}"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock x:Name="DriversMessage" Style="{StaticResource BodySm}" TextWrapping="Wrap" TextAlignment="Center"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,8"/>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+
                         <!-- Log -->
-                        <Border Grid.Row="4" Style="{StaticResource Card}">
+                        <Border Grid.Row="1" Style="{StaticResource Card}">
                             <DockPanel>
                                 <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
                                     <StackPanel Orientation="Horizontal">
@@ -518,6 +561,7 @@
                                 </Grid>
                             </DockPanel>
                         </Border>
+                        </Grid>
                     </Grid>
                 </Grid>
             </Grid>

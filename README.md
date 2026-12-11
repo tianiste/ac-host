@@ -63,6 +63,8 @@ The links are clickable in Discord and open Content Manager straight to your ser
 To drive on your own server, press **Join myself**. Press **Stop** when you're done.
 Keep AC Host open while you play.
 
+While the server runs, **Drivers** lists who is on it and which car they're in.
+
 ### Presets
 
 Press **Track presets** to save the current track, cars and session under a name, and load it again
