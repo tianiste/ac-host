@@ -256,6 +256,8 @@ public partial class MainWindow
 
     public void ShowFromTray()
     {
+        // WPF throws on Show() while the window is closing; it is already up for the question.
+        if (_confirmingClose) { Activate(); return; }
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
@@ -263,6 +265,8 @@ public partial class MainWindow
 
     private void QuitFromTray()
     {
+        // Bring the window up first so the "stop the server?" question has somewhere to show.
+        if (_hosting || _starting) ShowFromTray();
         _quitting = true;
         Close();
     }
@@ -270,7 +274,7 @@ public partial class MainWindow
     /// <returns>True when the window was hidden to the tray instead of closing.</returns>
     private bool HideToTray()
     {
-        if (!_saved.StayInTray || _quitting || _tray is null) return false;
+        if (!_saved.StayInTray || _quitting || _sessionEnding || _tray is null) return false;
         Hide();
         if (!_trayHintShown)
         {

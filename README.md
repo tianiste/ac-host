@@ -38,9 +38,11 @@ steps in the [code signing policy](CODE_SIGNING_POLICY.md#changes-to-your-pc-and
 ## Host a server in 3 steps
 
 **1. Set up.** AC Host finds your Assetto Corsa folder through Steam and lists your cars and tracks,
-mods included. If it can't find the game, press **Browse** and pick the `assettocorsa` folder.
-Then pick a **Track**, tick the **Cars** you want and, if you like, set a server name and a password.
-Leave **Built-in tunnel** ticked.
+mods included. If it can't find the game, **Advanced** opens by itself: press **Browse** there and
+pick the `assettocorsa` folder. Then pick a **Track**, tick the **Cars** you want and, if you like,
+set a server name and a password. Player slots, session length and the **Built-in tunnel** (leave it
+ticked) are under **Advanced**. In a long car list, **Selected only** shows just the ticked cars and
+**Clear** unticks them all.
 
 **2. Press Start.** The first time, AC Host downloads the server (AssettoServer). Windows then asks
 once for permission to add a firewall rule. Say yes. After a few seconds the status turns green:
@@ -51,7 +53,8 @@ message and your password) and send it to your friends, for example on Discord.
 
 ![Server running, with a join code and links](docs/images/host-running.png)
 
-You can see three kinds of invites:
+There are three kinds of invites. The join code is shown first; the links and addresses are under
+**Other ways to join** (already open if there is no join code).
 
 | Invite | Who it's for | Needs open ports? |
 |--------|--------------|-------------------|
@@ -62,6 +65,8 @@ You can see three kinds of invites:
 The links are clickable in Discord and open Content Manager straight to your server.
 To drive on your own server, press **Join myself**. Press **Stop** when you're done.
 Keep AC Host open while you play.
+
+While the server runs, **Drivers** lists who is on it and which car they're in.
 
 ### Presets
 
@@ -97,7 +102,8 @@ You need Content Manager. If you're missing the host's track or a car and the ho
 Content Manager shows **Install** for it.
 
 1. Your friend presses **Start** and sends you their join code.
-2. Open AC Host, switch to **JOIN** at the top, paste the code and press **Connect**.
+2. Open AC Host, switch to **JOIN** at the top, paste the code, type the password if the server has
+   one, and press **Connect**.
    The first time this can take up to a minute.
 3. When it says **CONNECTED**, press **Open in Content Manager**, pick a car and drive.
 
@@ -151,7 +157,8 @@ ports (UPnP) or you forwarded them yourself.
 
 The quickest fix is almost always: **use the join code**. It doesn't depend on ports.
 
-If the router doesn't open the ports, the **Internet** row says **not available** and tells you why:
+If the router doesn't open the ports, the **Internet** row (under **Other ways to join**) says
+**not available** and tells you why:
 
 ![Internet link not available](docs/images/host-no-upnp.png)
 
@@ -167,7 +174,8 @@ If the router doesn't open the ports, the **Internet** row says **not available*
 | Friend: "Port 8082 is in use, so mods the host shares can't be downloaded" | Another program uses port `8082` on the friend's PC | Close that program and connect again. Joining itself still works. |
 | Friend can't join while hosting their own server | Joining uses local ports `9600` and `8081` | Stop the other server first |
 
-The log at the bottom of the window shows each step. If something fails, the reason is there.
+Press **Show log** at the bottom of the window to see each step. It opens by itself when
+something fails, with the reason in it.
 
 ## FAQ
 
@@ -186,7 +194,8 @@ still works, but friends using the internet link may not get through.
 
 **Is my password in the link?**
 Yes. Links fill the password in for your friends, so anyone you send a link to can join. It is
-also in the **Copy invite** text, for friends who type the address by hand or use the join code.
+also in the **Copy invite** text, for friends who type the address by hand or use the join code
+(they type it on the **JOIN** screen).
 
 **What is CGNAT?**
 Some internet providers share one public address between many customers. Then nobody outside can

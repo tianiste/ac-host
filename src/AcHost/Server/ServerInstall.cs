@@ -33,35 +33,47 @@ public static class ServerInstall
         if (IsInstalled) return;
         Directory.CreateDirectory(DataDir);
         var zip = Path.Combine(DataDir, $"assetto-server-{Version}.zip");
-
-        log.Report($"Downloading AssettoServer {Version}...");
-        using (var http = new HttpClient())
-        {
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("AcHost/0.1");
-            using var response = await http.GetAsync(DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-            await using var file = File.Create(zip);
-            await response.Content.CopyToAsync(file, ct);
-        }
-
-        log.Report("Extracting...");
         var temp = ServerDir + ".tmp";
-        if (Directory.Exists(temp)) Directory.Delete(temp, true);
-        await Task.Run(() => ZipFile.ExtractToDirectory(zip, temp), ct);
+        try
+        {
+            log.Report($"Downloading AssettoServer {Version}...");
+            using (var http = new HttpClient())
+            {
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("AcHost/0.1");
+                using var response = await http.GetAsync(DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+                response.EnsureSuccessStatusCode();
+                await using var file = File.Create(zip);
+                await response.Content.CopyToAsync(file, ct);
+            }
 
-        // The archive may hold the files at its root or inside one folder.
-        var root = File.Exists(Path.Combine(temp, "AssettoServer.exe"))
-            ? temp
-            : Directory.EnumerateFiles(temp, "AssettoServer.exe", SearchOption.AllDirectories)
-                .Select(Path.GetDirectoryName).FirstOrDefault()
-              ?? throw new InvalidOperationException("AssettoServer.exe was not found in the download.");
+            log.Report("Extracting...");
+            if (Directory.Exists(temp)) Directory.Delete(temp, true);
+            await ZipFile.ExtractToDirectoryAsync(zip, temp, ct);
 
-        Directory.CreateDirectory(Path.GetDirectoryName(ServerDir)!);
-        if (Directory.Exists(ServerDir)) Directory.Delete(ServerDir, true);
-        Directory.Move(root, ServerDir);
-        if (Directory.Exists(temp)) Directory.Delete(temp, true);
-        File.Delete(zip);
-        log.Report($"AssettoServer installed to {ServerDir}");
+            // The archive may hold the files at its root or inside one folder.
+            var root = File.Exists(Path.Combine(temp, "AssettoServer.exe"))
+                ? temp
+                : Directory.EnumerateFiles(temp, "AssettoServer.exe", SearchOption.AllDirectories)
+                    .Select(Path.GetDirectoryName).FirstOrDefault()
+                  ?? throw new InvalidOperationException("AssettoServer.exe was not found in the download.");
+
+            ct.ThrowIfCancellationRequested();
+            // Moved into place in one step, so an interrupted install never looks installed.
+            Directory.CreateDirectory(Path.GetDirectoryName(ServerDir)!);
+            if (Directory.Exists(ServerDir)) Directory.Delete(ServerDir, true);
+            Directory.Move(root, ServerDir);
+            log.Report($"AssettoServer installed to {ServerDir}");
+        }
+        finally
+        {
+            // Also clears what a failed or cancelled download left behind.
+            try
+            {
+                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                File.Delete(zip);
+            }
+            catch (Exception) { /* overwritten by the next attempt */ }
+        }
     }
 
     /// <summary>Makes ServerDir\content a junction to the game's content folder (no copy, no admin rights).</summary>

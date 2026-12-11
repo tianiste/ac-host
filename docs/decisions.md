@@ -4,6 +4,21 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-11: Driver list from the server's entry list endpoint
+
+- **Context:** The host wants to see who is on the server and in which car.
+- **Endpoint:** `GET http://127.0.0.1:<HTTP_PORT>/JSON|<steam id>`, checked in the AssettoServer
+  v0.0.54 source: `AssettoServer/Network/Http/HttpController.cs` (route `/JSON{guid}`, drops the
+  first character and accepts an empty id) and
+  `AssettoServer.Shared/Network/Http/ServerQueryClient.cs`, which calls it the same way.
+- **Fields** (`AssettoServer.Shared/Network/Http/Responses/EntryListResponse.cs`): `Cars`, one item
+  per slot, with `Model` (car id), `DriverName` (null for a free slot) and `IsConnected`.
+  `IsConnected` is true while a client holds the slot (`EntryCarManager`).
+- **Why not the others:** `/INFO` only has the number of clients. `/api/details` has the same driver
+  fields inside a much larger answer.
+- **Implementation:** `Server/DriverQuery.cs`, polled every 3 s while the server runs. A failed or
+  unreadable answer is shown as "unavailable", never as an empty server.
+
 ## 2026-12-10: One mod pack, one link
 
 - **Context:** With sharing from the PC switched off, the host had to upload every mod and paste a

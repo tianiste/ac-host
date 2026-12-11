@@ -12,12 +12,15 @@ limitation when it is found; remove it when it is fixed.
 | Friends must add each other once, after playing together | No way to add someone you haven't played with | Owner chose "add after joining" over friend codes | 2026-12-08 |
 | Friends list lives on one PC | A new PC or reinstall starts with an empty list and a new join code | No accounts; identity is the tunnel node in `%LOCALAPPDATA%\AcHost` | 2026-12-08 |
 | Host ports are fixed at 9600/8081 | Joiners assume these ports | No port settings in the UI yet | 2026-12-08 |
-| The join code does not carry the password | Friends who join with the code type the password in Content Manager (it is in the "Copy invite" text) | The code is the tunnel node id only | 2026-12-08 |
+| The join code does not carry the password | Friends who join with the code type the password on the Join screen (it is in the "Copy invite" text) | The code is the tunnel node id only | 2026-12-08 |
 | Mods can't be shared straight from the host's PC | The host has to upload each mod and paste a download link in **Share mods** | libzt's TCP stalls after a few hundred KB and then crashes AC Host. Needs file transfer over the tunnel's UDP. | 2026-12-10 |
 | A mod pack's link is given for each mod in it | A friend missing several mods may download the whole pack more than once if Content Manager installs them one by one. Dragging the pack onto Content Manager installs everything at once. | content.json has one link per car and for the track, no pack entry. Not tested with Content Manager yet. | 2026-12-10 |
 | Kunos content is recognised by id | A mod that uses a `ks_` id, or a launch car's id, can't be shared | No reliable marker in the files; Kunos ui files have no author | 2026-12-09 |
 | No public IP shown when UPnP fails | People who forward ports by hand must look up their IP themselves | Would need an external IP lookup service | 2026-12-08 |
 | Practice session only | No qualifying or race sessions | v1 scope | 2026-12-08 |
+| Driver list not yet checked with a real driver on the server | Names or cars could show differently than expected | Built from the AssettoServer v0.0.54 source; needs a live test | 2026-12-11 |
+| The open log takes the driver list's place | The host can't see both at once; **Hide log** brings the list back | Not enough room for both in the smallest window | 2026-12-11 |
+| README screenshots show the layout from before the driver list | The share card and log look different in the app | Need new screenshots of a running server | 2026-12-11 |
 | After a crash, router ports can stay open on routers that refuse UPnP leases | Those routers keep the mapping until AC Host is launched again, which removes it (the server itself always stops with AC Host) | Such routers only accept permanent mappings (UPnP error 725) | 2026-12-08 |
 | UPnP lease renewal and leftover cleanup not yet tested on a real router | A router that rejects leases in an unexpected way could fail to map | Needs a test on a few routers | 2026-12-08 |
 | The ZeroTier C# wrapper (1.8.4) is buggy and unmaintained | We use only its Node class and native DLL; sockets are our own P/Invoke | See spikes/zerotier | 2026-12-08 |

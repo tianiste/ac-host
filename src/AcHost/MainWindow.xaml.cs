@@ -33,27 +33,38 @@ public partial class MainWindow : Window
     private SavedSettings _saved = new();
     private ICollectionView? _carView;
     private Mode _mode = Mode.Host;
-    private bool _busy, _stopRequested, _hosting, _joined;
+    private bool _busy, _stopRequested, _hosting, _joined, _starting;
+    private bool _confirmingClose, _sessionEnding;
+    private CancellationTokenSource? _cancel; // set while a start or a connect can be cancelled
+    private long _cancelSince;
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(700) };
+    // Until these are true, the fields don't show the saved values yet and must not overwrite them.
+    private bool _settingsShown, _contentShown, _carsChanged;
     private TunnelHost? _tunnelHost;
     private TunnelJoin? _tunnelJoin;
     private ContentServer? _contentServer;
     private int _joinTicks;
+    private string? _joinPasswordCode; // join code the typed password belongs to
 
     public MainWindow()
     {
         InitializeComponent();
         ShareList.ItemsSource = _share;
+        OtherShareList.ItemsSource = _otherShare;
         LogList.ItemsSource = _log;
         JoinSteps.ItemsSource = new[]
         {
             new JoinStep("01", "Your friend presses Start in AC Host (with the built-in tunnel on) and sends you their join code."),
-            new JoinStep("02", "Paste the code above and press Connect."),
+            new JoinStep("02", "Paste the code above, add the password if they gave you one, and press Connect."),
             new JoinStep("03", "Press Open in Content Manager, pick a car and drive. Missing a mod? Press Install there if the host shares it."),
         };
         _server.Output += line => Dispatcher.BeginInvoke(() => AppendLog(line, fromServer: true));
         _server.Exited += code => Dispatcher.BeginInvoke(() => OnServerExited(code));
         _ports.Log += line => Dispatcher.BeginInvoke(() => AppendLog(line));
         _joinTimer.Tick += async (_, _) => await JoinTickAsync();
+        _saveTimer.Tick += (_, _) => SaveSetup();
+        // Windows is shutting down or logging off: close without asking anything.
+        Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
     }
 
     // ---------- window ----------
@@ -78,8 +89,11 @@ public partial class MainWindow : Window
         MinutesBox.Text = _saved.Host.SessionMinutes.ToString();
         TunnelCheck.IsChecked = _saved.TunnelEnabled;
         JoinCodeBox.Text = _saved.LastJoinCode ?? "";
+        JoinPasswordBox.Text = _saved.LastJoinPassword ?? ""; // after the code: it belongs to that code
+        _settingsShown = true;
         ShowPresetBadge(_saved.ActivePreset);
         RefreshPresets();
+        _mode = _saved.JoinMode ? Mode.Join : Mode.Host;
         ApplyMode();
         UpdateTray();
         _ = StartFriendsAsync();
@@ -89,6 +103,8 @@ public partial class MainWindow : Window
         if (acPath is null)
         {
             AppendLog("Assetto Corsa was not found automatically. Use Browse to pick its folder.");
+            _loadingContent = false;
+            CheckSetup(); // opens Advanced, where Browse is
             return;
         }
         await LoadContentAsync(acPath);
@@ -97,6 +113,13 @@ public partial class MainWindow : Window
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         if (HideToTray()) { e.Cancel = true; return; }
+        if (!ConfirmClose())
+        {
+            e.Cancel = true;
+            _quitting = false; // the next X hides to the tray again
+            return;
+        }
+        if (_saveTimer.IsEnabled) SaveSetup(); // a change still waiting to be saved
         _joinTimer.Stop();
         _stopRequested = true;
         _server.Stop();
@@ -118,6 +141,25 @@ public partial class MainWindow : Window
         ZtService.Shutdown();
     }
 
+    /// <returns>False when the user wants to keep the server they are hosting.</returns>
+    private bool ConfirmClose()
+    {
+        if (_sessionEnding || !(_hosting || _starting)) return true;
+        var friends = _tunnelHost?.FriendCount ?? 0;
+        var text = _starting ? "Your server is still starting." : "Your server is running.";
+        if (friends > 0) text += $" {friends} friend{(friends == 1 ? " is" : "s are")} connected and will be disconnected.";
+        text += "\n\nClose AC Host and stop the server?";
+
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        _confirmingClose = true;
+        try
+        {
+            return MessageBox.Show(this, text, "AC Host", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) == MessageBoxResult.Yes;
+        }
+        finally { _confirmingClose = false; }
+    }
+
     /// <summary>
     /// Last-chance cleanup when AC Host is about to die from an unhandled error: stop the server
     /// and release the router ports. Must not throw and must not need the UI thread.
@@ -136,12 +178,140 @@ public partial class MainWindow : Window
         catch (Exception) { }
     }
 
+    // ---------- saving the setup ----------
+
+    private void Setup_Changed(object sender, TextChangedEventArgs e)
+    {
+        SetupChanged();
+        CheckSetup();
+    }
+
+    /// <summary>Saves shortly after the last change, not on every key press.</summary>
+    private void SetupChanged()
+    {
+        if (!_settingsShown) return;
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void SaveSetup()
+    {
+        _saveTimer.Stop();
+        if (!_settingsShown) return;
+
+        var host = _saved.Host;
+        host.ServerName = ServerNameBox.Text;
+        host.Password = PasswordInput.Text.Trim();
+        // A number that is half typed or out of range keeps the last good one.
+        if (int.TryParse(SlotsBox.Text, out var slots) && slots >= 1) host.Slots = slots;
+        if (int.TryParse(MinutesBox.Text, out var minutes) && minutes >= 5) host.SessionMinutes = minutes;
+        _saved.TunnelEnabled = TunnelCheck.IsChecked == true;
+
+        if (_contentShown)
+        {
+            _saved.AcPath = AcPathBox.Text;
+            // No selection means the saved track isn't installed here: keep it.
+            if (TrackCombo.SelectedItem is TrackInfo track)
+            {
+                _saved.TrackId = track.Id;
+                _saved.TrackLayout = track.Layout;
+            }
+            // Only once the user picks cars: saved cars that aren't installed here are not forgotten before that.
+            if (_carsChanged) _saved.CarIds = _cars.Where(c => c.IsSelected).Select(c => c.Id).ToList();
+        }
+
+        try { SettingsStore.Save(_saved); }
+        catch (Exception ex) { AppendLog("Could not save your settings: " + ex.Message); }
+    }
+
+    // ---------- setup layout ----------
+
+    private const double MinCarListHeight = 160; // about three cars
+
+    /// <summary>
+    /// The car list gets whatever the Setup card has left. When that is too little (small window,
+    /// Advanced open) the list keeps its minimum and the card scrolls instead.
+    /// </summary>
+    private void SetupLayout_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        SetupPanel.Height = Math.Max(SetupScroll.ActualHeight, SetupTop.ActualHeight + MinCarListHeight);
+
+    // ---------- what's missing before Start ----------
+
+    private bool _loadingContent = true; // until the first read of the game folder ends
+    private bool _advancedInvalid;
+
+    /// <summary>
+    /// Says under the status what still has to be done before Start, and highlights those fields.
+    /// </summary>
+    /// <returns>The first field to fix, or null when the server can start.</returns>
+    private FrameworkElement? CheckSetup()
+    {
+        if (!_settingsShown) return null; // the fields don't show the saved setup yet
+
+        var noFolder = !_loadingContent && !_contentShown;
+        var noTrack = !_loadingContent && _contentShown && TrackCombo.SelectedItem is not TrackInfo;
+        var noCars = !_loadingContent && _contentShown && !_cars.Any(c => c.IsSelected);
+        var badSlots = !int.TryParse(SlotsBox.Text, out var slots) || slots < 1;
+        var badMinutes = !int.TryParse(MinutesBox.Text, out var minutes) || minutes < 5;
+
+        Highlight(AcPathBox, noFolder);
+        TrackFrame.BorderBrush = noTrack ? (Brush)FindResource("Error") : Brushes.Transparent;
+        CarListFrame.BorderBrush = (Brush)FindResource(noCars ? "Error" : "OutlineVariant");
+        Highlight(SlotsBox, badSlots);
+        Highlight(MinutesBox, badMinutes);
+
+        // Opens when something in there goes wrong; the user can close it again.
+        var advancedInvalid = noFolder || badSlots || badMinutes;
+        if (advancedInvalid && !_advancedInvalid) AdvancedToggle.IsChecked = true;
+        _advancedInvalid = advancedInvalid;
+
+        var missing = new List<string>();
+        if (noFolder) missing.Add("pick your Assetto Corsa folder under Advanced");
+        if (noTrack) missing.Add("pick a track");
+        if (noCars) missing.Add("pick at least one car");
+        if (badSlots) missing.Add("set player slots to 1 or more");
+        if (badMinutes) missing.Add("set the session length to 5 minutes or more");
+
+        StartHint.Text = _loadingContent ? "Reading your cars and tracks..."
+            : missing.Count > 0 ? $"Before you can start: {string.Join(", ", missing)}."
+            : "";
+        StartHint.Visibility = _mode == Mode.Host && !_hosting && !_starting && StartHint.Text.Length > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (_loadingContent) return SetupPanel;
+        if (noFolder) return AcPathBox;
+        if (noTrack) return TrackCombo;
+        if (noCars) return CarSearchBox;
+        if (badSlots) return SlotsBox;
+        return badMinutes ? MinutesBox : null;
+    }
+
+    private void Highlight(Control field, bool wrong)
+    {
+        if (wrong) field.BorderBrush = (Brush)FindResource("Error");
+        else field.ClearValue(Control.BorderBrushProperty);
+    }
+
+    private void ShowField(FrameworkElement field)
+    {
+        if (field == AcPathBox || field == SlotsBox || field == MinutesBox) AdvancedToggle.IsChecked = true;
+        UpdateLayout(); // a section that just opened has no position to scroll to before this
+        field.BringIntoView();
+        // Not the others: the focus colour of a text box would hide its red border.
+        if (field == TrackCombo || field == CarSearchBox) field.Focus();
+    }
+
     // ---------- content ----------
 
     private async Task LoadContentAsync(string acPath)
     {
+        if (_saveTimer.IsEnabled) SaveSetup(); // the new list is ticked from the saved cars and track
+        _contentShown = false;
+        _loadingContent = true;
         AcPathBox.Text = acPath;
         SetupPanel.IsEnabled = false;
+        CheckSetup();
         AppendLog($"Reading cars and tracks from {acPath}...");
         try
         {
@@ -150,7 +320,13 @@ public partial class MainWindow : Window
 
             _cars.Clear();
             var wanted = new HashSet<string>(_saved.CarIds, StringComparer.OrdinalIgnoreCase);
-            foreach (var c in cars) _cars.Add(new CarItem(c) { IsSelected = wanted.Contains(c.Id) });
+            foreach (var c in cars)
+            {
+                var item = new CarItem(c) { IsSelected = wanted.Contains(c.Id) };
+                item.PropertyChanged += (_, _) => { _carsChanged = true; SetupChanged(); };
+                _cars.Add(item);
+            }
+            _carsChanged = false;
             _carView = CollectionViewSource.GetDefaultView(_cars);
             _carView.Filter = FilterCar;
             CarList.ItemsSource = _carView;
@@ -160,6 +336,8 @@ public partial class MainWindow : Window
 
             AppendLog($"Found {cars.Count} cars and {tracks.Count} track layouts.");
             UpdateCarCount();
+            _contentShown = true;
+            SaveSetup(); // remembers the folder
         }
         catch (Exception ex)
         {
@@ -167,7 +345,9 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _loadingContent = false;
             SetupPanel.IsEnabled = !_hosting;
+            CheckSetup();
         }
     }
 
@@ -186,26 +366,36 @@ public partial class MainWindow : Window
             Warn("That folder has no content\\cars and content\\tracks. Pick the assettocorsa folder.");
             return;
         }
-        _saved.AcPath = dialog.FolderName;
         await LoadContentAsync(dialog.FolderName);
     }
 
     private bool FilterCar(object o)
     {
+        var c = (CarItem)o;
+        if (SelectedOnlyCheck.IsChecked == true && !c.IsSelected) return false;
         var q = CarSearchBox.Text.Trim();
         if (q.Length == 0) return true;
-        var c = (CarItem)o;
         return c.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || c.Id.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
     private void CarSearchBox_TextChanged(object sender, TextChangedEventArgs e) => _carView?.Refresh();
+    // A car unticked while only selected ones are shown stays until the filter changes, so it can be ticked again.
+    private void SelectedOnly_Changed(object sender, RoutedEventArgs e) => _carView?.Refresh();
     private void Car_Toggled(object sender, RoutedEventArgs e) => UpdateCarCount();
+
+    private void ClearCars_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var c in _cars.Where(c => c.IsSelected).ToList()) c.IsSelected = false;
+        UpdateCarCount(); // rows scrolled out of sight don't raise Car_Toggled
+        _carView?.Refresh();
+    }
 
     private void UpdateCarCount()
     {
         var n = _cars.Count(c => c.IsSelected);
         CarCountText.Text = n == 0 ? "none selected" : $"{n} selected";
         UpdateHeader();
+        CheckSetup();
     }
 
     private void TrackCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -214,9 +404,15 @@ public partial class MainWindow : Window
             ? $"Player slots (track max {p})"
             : "Player slots";
         UpdateHeader();
+        SetupChanged();
+        CheckSetup();
     }
 
-    private void Header_Changed(object sender, TextChangedEventArgs e) => UpdateHeader();
+    private void Header_Changed(object sender, TextChangedEventArgs e)
+    {
+        UpdateHeader();
+        SetupChanged();
+    }
 
     private void UpdateHeader()
     {
@@ -227,7 +423,7 @@ public partial class MainWindow : Window
             return;
         }
         var name = ServerNameBox.Text.Trim();
-        HeaderTitle.Text = (name.Length > 0 ? name : "Night Touge Server").ToUpperInvariant();
+        HeaderTitle.Text = (name.Length > 0 ? name : "My Server").ToUpperInvariant();
         var track = TrackCombo.SelectedItem is TrackInfo t ? t.Name.ToUpperInvariant() : "NO TRACK";
         var cars = _cars.Count(c => c.IsSelected);
         HeaderTag.Text = $"{track} // {cars} CAR{(cars == 1 ? "" : "S")}";
@@ -245,6 +441,11 @@ public partial class MainWindow : Window
     private void ApplyMode()
     {
         var host = _mode == Mode.Host;
+        if (_saved.JoinMode == host) // changed since it was saved
+        {
+            _saved.JoinMode = !host;
+            SetupChanged();
+        }
         HostModeButton.IsChecked = host;
         JoinModeButton.IsChecked = !host;
         SetupCard.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
@@ -253,7 +454,6 @@ public partial class MainWindow : Window
         ServerCard.Visibility = host ? Visibility.Collapsed : Visibility.Visible;
         PresetsButton.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
         OpenFolderButton.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
-        PortsText.Text = host ? "TCP+UDP 9600 · TCP 8081" : "LOCAL 127.0.0.1:8081";
         LogTitle.Text = host ? "SERVER LOG" : "TUNNEL LOG";
         LogEmptyText.Text = host
             ? "AssettoServer is not running. Console output will stream here once started."
@@ -267,6 +467,11 @@ public partial class MainWindow : Window
 
     private async void MainButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_cancel is not null)
+        {
+            if (sender == MainButton) CancelInProgress();
+            return;
+        }
         if (_busy) return;
         if (_mode == Mode.Host)
         {
@@ -278,6 +483,29 @@ public partial class MainWindow : Window
             if (_joined) await DisconnectAsync();
             else await ConnectAsync();
         }
+    }
+
+    // ---------- cancel ----------
+
+    /// <summary>Turns the main button into Cancel (once the state is set to Starting or Connecting).</summary>
+    private CancellationTokenSource BeginCancellable()
+    {
+        _cancelSince = Environment.TickCount64;
+        return _cancel = new CancellationTokenSource();
+    }
+
+    private void ShowCancelButton(bool cancelling = false) =>
+        SetMainButton(true, "", cancelling ? "Cancelling..." : "Cancel", enabled: !cancelling);
+
+    private void CancelInProgress()
+    {
+        if (_cancel is not { IsCancellationRequested: false } cancel) return;
+        // The second half of a double-click on Start or Connect is not a request to cancel.
+        if (Environment.TickCount64 - _cancelSince < System.Windows.Forms.SystemInformation.DoubleClickTime) return;
+        ShowCancelButton(cancelling: true);
+        StatusDetail.Text = "Cancelling...";
+        AppendLog("Cancelling...");
+        cancel.Cancel(); // last: the cancelled work may resume right inside this call
     }
 
     // ---------- status bar ----------
@@ -304,11 +532,12 @@ public partial class MainWindow : Window
 
     private void SetHostState(HostState state, string? detail = null)
     {
+        UpdateDrivers(state);
         switch (state)
         {
             case HostState.Offline:
                 SetStatus("Outline", "SERVER OFFLINE", "IDLE", "OnSurfaceVariant",
-                    detail ?? "Configure your touge session on the left, then start the server.");
+                    detail ?? "Set up your server on the left, then press Start.");
                 SetMainButton(false, "", "Start");
                 ShareRunning.Visibility = Visibility.Collapsed;
                 ShareEmpty.Visibility = Visibility.Visible;
@@ -335,6 +564,9 @@ public partial class MainWindow : Window
                 LogBadge.Foreground = (Brush)FindResource("Secondary");
                 break;
         }
+        if (state == HostState.Starting && _cancel is not null) ShowCancelButton();
+        ShareStartButton.IsEnabled = state == HostState.Offline;
+        CheckSetup();
     }
 
     private void SetJoinState(JoinState state, string? detail = null)
@@ -368,17 +600,19 @@ public partial class MainWindow : Window
                 LogBadge.Foreground = (Brush)FindResource("Secondary");
                 break;
         }
+        if (state == JoinState.Connecting && _cancel is not null) ShowCancelButton();
+        CheckSetup(); // hides the hint about hosting
     }
 
     // ---------- hosting ----------
 
     private async Task StartHostingAsync()
     {
-        if (TrackCombo.SelectedItem is not TrackInfo track) { Warn("Pick a track first."); return; }
+        if (CheckSetup() is { } unfinished) { ShowField(unfinished); return; }
+        var track = (TrackInfo)TrackCombo.SelectedItem;
         var cars = _cars.Where(c => c.IsSelected).Select(c => c.Car).ToList();
-        if (cars.Count == 0) { Warn("Pick at least one car."); return; }
-        if (!int.TryParse(SlotsBox.Text, out var slots) || slots < 1) { Warn("Player slots must be a number of 1 or more."); return; }
-        if (!int.TryParse(MinutesBox.Text, out var minutes) || minutes < 5) { Warn("Session length must be at least 5 minutes."); return; }
+        var slots = int.Parse(SlotsBox.Text);
+        var minutes = int.Parse(MinutesBox.Text);
 
         var host = _saved.Host;
         host.ServerName = ServerNameBox.Text;
@@ -393,13 +627,19 @@ public partial class MainWindow : Window
         SettingsStore.Save(_saved);
 
         SetBusy(true);
+        _starting = true;
+        using var cancel = BeginCancellable();
+        var ct = cancel.Token;
         SetupPanel.IsEnabled = false;
         SetHostState(HostState.Starting, "Preparing the server...");
         _share.Clear();
         var log = new Progress<string>(s => AppendLog(s));
+        Task<PortMapResult>? mapTask = null;
+        Task<string?>? tunnelTask = null;
         try
         {
-            await ServerInstall.InstallAsync(log);
+            await Task.Run(() => ServerInstall.InstallAsync(log, ct), ct);
+            ct.ThrowIfCancellationRequested();
             ServerInstall.LinkContent(_saved.AcPath);
             ConfigWriter.Write(ServerInstall.CfgDir, host, track, cars);
             var shared = ContentShare.WriteManifest(ServerInstall.CfgDir, _saved.AcPath, track, cars, _saved.ModShares,
@@ -408,12 +648,18 @@ public partial class MainWindow : Window
             if (track.Pitboxes is { } pits && slots > pits)
                 AppendLog($"The track has only {pits} pit boxes, so the server uses {pits} slots.");
 
-            if (!Firewall.RuleExists())
+            var ruleExists = await Task.Run(Firewall.RuleExists).WaitAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            if (!ruleExists)
             {
                 SetHostState(HostState.Starting, "Asking Windows to allow the server through the firewall...");
                 AppendLog("Adding a Windows Firewall rule (Windows will ask for permission).");
-                if (Firewall.AddRule(ServerInstall.ExePath)) AppendLog("Firewall rule added.");
-                else AppendLog("No firewall rule was added. Friends using the internet link may not be able to connect.");
+                // Cancel only stops waiting: the Windows prompt can't be taken back.
+                var added = await Task.Run(() => Firewall.AddRule(ServerInstall.ExePath)).WaitAsync(ct);
+                ct.ThrowIfCancellationRequested();
+                AppendLog(added
+                    ? "Firewall rule added."
+                    : "No firewall rule was added. Friends using the internet link may not be able to connect.");
             }
 
             AppendLog("Starting AssettoServer...");
@@ -422,47 +668,80 @@ public partial class MainWindow : Window
             _hosting = true;
 
             SetHostState(HostState.Starting, "Opening router ports (UPnP) and the built-in tunnel...");
-            var mapTask = _ports.MapAsync(host.TcpUdpPort, host.HttpPort, TimeSpan.FromSeconds(6));
-            var tunnelTask = _saved.TunnelEnabled ? StartTunnelHostAsync(host, log) : Task.FromResult<string?>(null);
+            // Off the UI thread, so closing the window can wait for it and then remove the ports.
+            mapTask = Task.Run(() => _ports.MapAsync(host.TcpUdpPort, host.HttpPort, TimeSpan.FromSeconds(6)));
+            tunnelTask = _saved.TunnelEnabled ? StartTunnelHostAsync(host, log, ct) : Task.FromResult<string?>(null);
+            await Task.WhenAll(mapTask, tunnelTask).WaitAsync(ct);
+            // Cancel may have been pressed just as both finished. Nothing awaits between here and
+            // Running, so after this check it can't be pressed any more.
+            ct.ThrowIfCancellationRequested();
             var map = await mapTask;
             var tunnelError = await tunnelTask;
             AppendLog(map.Message);
 
             if (_server.IsRunning)
             {
+                _cancel = null;
                 ShowShareInfo(map, host, tunnelError);
                 SetHostState(HostState.Running);
                 HostingChanged();
             }
             else
             {
-                await StopTunnelHostAsync();
-                await _ports.UnmapAsync();
+                _cancel = null;
+                SetHostState(HostState.Starting, "Stopping...");
+                AppendLog("AssettoServer stopped while starting. Check the log above for the reason.");
+                await AbortStartAsync(mapTask, tunnelTask);
+                SetHostState(HostState.Offline, "The server stopped on its own. The log shows why.");
             }
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            await AbortStartAsync(mapTask, tunnelTask);
+            AppendLog("Start cancelled.");
+            SetHostState(HostState.Offline);
         }
         catch (Exception ex)
         {
+            _cancel = null;
+            SetHostState(HostState.Starting, "Stopping...");
             AppendLog("Error: " + ex.Message);
+            OpenLogOnFailure();
             Warn(ex.Message);
-            _stopRequested = true;
-            _server.Stop();
-            await StopTunnelHostAsync();
-            _hosting = false;
-            SetupPanel.IsEnabled = true;
+            await AbortStartAsync(mapTask, tunnelTask);
             SetHostState(HostState.Offline);
         }
         finally
         {
+            _cancel = null;
+            _starting = false;
             SetBusy(false);
+            CheckSetup();
         }
     }
 
+    /// <summary>Undoes a start that failed or was cancelled, however far it got.</summary>
+    private async Task AbortStartAsync(Task? mapTask, Task? tunnelTask)
+    {
+        _stopRequested = true;
+        _server.Stop();
+        // Neither can be interrupted halfway: let them finish, so everything they opened gets closed.
+        await Task.WhenAll(mapTask ?? Task.CompletedTask, tunnelTask ?? Task.CompletedTask)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await StopTunnelHostAsync();
+        if (mapTask is not null) await _ports.UnmapAsync();
+        _hosting = false;
+        SetupPanel.IsEnabled = true;
+        _share.Clear();
+    }
+
     /// <returns>null when the tunnel is up, otherwise the reason it isn't.</returns>
-    private async Task<string?> StartTunnelHostAsync(HostSettings host, IProgress<string> log)
+    private async Task<string?> StartTunnelHostAsync(HostSettings host, IProgress<string> log, CancellationToken ct)
     {
         try
         {
-            await ZtService.EnsureStartedAsync(log);
+            await ZtService.EnsureStartedAsync(log, ct);
+            ct.ThrowIfCancellationRequested();
             var tunnel = new TunnelHost(host.HttpPort, host.TcpUdpPort, _contentServer is null ? 0 : host.ContentPort);
             tunnel.Log += s => Dispatcher.BeginInvoke(() => AppendLog(s));
             tunnel.FriendsChanged += _ => Dispatcher.BeginInvoke(() =>
@@ -472,6 +751,10 @@ public partial class MainWindow : Window
             tunnel.Start();
             _tunnelHost = tunnel;
             return null;
+        }
+        catch (Exception ex) when (ct.IsCancellationRequested)
+        {
+            return ex.Message;
         }
         catch (Exception ex)
         {
@@ -534,6 +817,8 @@ public partial class MainWindow : Window
     {
         if (_stopRequested) return;
         AppendLog($"AssettoServer exited (code {code}). Check the log above for the reason.");
+        OpenLogOnFailure();
+        if (_starting) return; // StartHostingAsync notices and cleans up
         _hosting = false;
         await StopTunnelHostAsync();
         _ = _ports.UnmapAsync();
@@ -547,6 +832,7 @@ public partial class MainWindow : Window
     private void ShowShareInfo(PortMapResult map, HostSettings host, string? tunnelError)
     {
         _share.Clear();
+        _otherShare.Clear();
         var port = host.HttpPort;
         var pw = host.Password.Length > 0 ? $" Password: {host.Password}" : "";
 
@@ -564,17 +850,19 @@ public partial class MainWindow : Window
         }
 
         if (map.Success && map.ExternalIp is { } ext)
-            _share.Add(Address("Internet", ext, port, host.Password, "Works for friends anywhere. Ports were opened with UPnP."));
+            _otherShare.Add(Address("Internet", ext, port, host.Password, "Works for friends anywhere. Ports were opened with UPnP."));
         else
-            _share.Add(new ProblemEntry("Internet", "not available", map.Message,
+            _otherShare.Add(new ProblemEntry("Internet", "not available", map.Message,
                 $"Fix: use the join code above, or all of you join the same Radmin VPN network (free) and use the VPN " +
                 $"address, or forward TCP+UDP {host.TcpUdpPort} and TCP {port} to this PC on your router."));
 
         var locals = LocalAddresses.Get();
         foreach (var vpn in locals.Where(a => a.Kind == AddressKind.Vpn))
-            _share.Add(Address(vpn.Label, vpn.Ip, port, host.Password, "For friends in the same VPN network."));
+            _otherShare.Add(Address(vpn.Label, vpn.Ip, port, host.Password, "For friends in the same VPN network."));
         foreach (var lan in locals.Where(a => a.Kind == AddressKind.Lan))
-            _share.Add(Address(lan.Label, lan.Ip, port, host.Password, "Only for people on your own Wi-Fi or LAN."));
+            _otherShare.Add(Address(lan.Label, lan.Ip, port, host.Password, "Only for people on your own Wi-Fi or LAN."));
+        // Without a join code these are the only way in, so don't hide them.
+        ShowOtherWays(_tunnelHost is null);
 
         PasswordNote.Visibility = host.Password.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         PasswordNote.Text = $"Password: {host.Password}. It's already in the links and the invite text; friends who type the address by hand need it.";
@@ -590,6 +878,9 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter && !_joined && !_busy) MainButton_Click(sender, e);
     }
 
+    private void JoinPasswordBox_TextChanged(object sender, TextChangedEventArgs e) =>
+        _joinPasswordCode = ZtService.TryParseCode(JoinCodeBox.Text, out var id) ? ZtService.FormatCode(id) : null;
+
     private async Task ConnectAsync()
     {
         if (!ZtService.TryParseCode(JoinCodeBox.Text, out var hostId))
@@ -597,16 +888,23 @@ public partial class MainWindow : Window
             Warn("A join code looks like 8FDDB-95969 (10 letters and digits). Ask your friend to copy it again.");
             return;
         }
-        _saved.LastJoinCode = ZtService.FormatCode(hostId);
+        var code = ZtService.FormatCode(hostId);
+        // A password typed for another host must not reach this one.
+        if (_joinPasswordCode is not null && _joinPasswordCode != code) JoinPasswordBox.Clear();
+        _saved.LastJoinCode = code;
+        _saved.LastJoinPassword = JoinPasswordBox.Text.Trim();
         SettingsStore.Save(_saved);
 
         SetBusy(true);
+        using var cancel = BeginCancellable();
+        var ct = cancel.Token;
         JoinCodeBox.IsEnabled = false;
         var log = new Progress<string>(s => AppendLog(s));
         try
         {
             SetJoinState(JoinState.Connecting, "Starting the built-in tunnel...");
-            await ZtService.EnsureStartedAsync(log);
+            await ZtService.EnsureStartedAsync(log, ct);
+            ct.ThrowIfCancellationRequested();
             if (hostId == ZtService.NodeId)
                 throw new InvalidOperationException("That's this PC's own join code. Use Join myself in Host mode instead.");
 
@@ -618,7 +916,9 @@ public partial class MainWindow : Window
 
             SetJoinState(JoinState.Connecting, $"Looking for {ZtService.FormatCode(hostId)}. This can take up to a minute the first time...");
             AppendLog($"Connecting to {ZtService.FormatCode(hostId)} through the tunnel...");
-            var info = await join.ProbeAsync(TimeSpan.FromSeconds(75));
+            var info = await join.ProbeAsync(TimeSpan.FromSeconds(75), ct);
+            ct.ThrowIfCancellationRequested(); // Cancel pressed just as the host answered
+            _cancel = null;
             ShowServerInfo(info);
             AppendLog($"Connected: {info.Name} on {info.Track}.");
             _joined = true;
@@ -628,14 +928,23 @@ public partial class MainWindow : Window
             // Let the host know who joined, so both can add each other as friends.
             if (_friendLink is { } link) _ = link.SayHiAsync(hostId);
         }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            await DisposeJoinAsync();
+            AppendLog("Connecting cancelled.");
+            SetJoinState(JoinState.Idle);
+        }
         catch (Exception ex)
         {
+            _cancel = null;
             AppendLog("Could not connect: " + ex.Message);
+            OpenLogOnFailure();
             await DisposeJoinAsync();
             SetJoinState(JoinState.Idle, ex.Message);
         }
         finally
         {
+            _cancel = null;
             JoinCodeBox.IsEnabled = !_joined;
             SetBusy(false);
         }
@@ -710,8 +1019,14 @@ public partial class MainWindow : Window
         catch (Exception) { return null; }
     }
 
-    private void OpenCm_Click(object sender, RoutedEventArgs e) =>
-        OpenShell(LocalAddresses.CmLink(IPAddress.Loopback, new HostSettings().HttpPort));
+    private void OpenCm_Click(object sender, RoutedEventArgs e)
+    {
+        // Read now, so a password typed after connecting counts too.
+        var password = JoinPasswordBox.Text.Trim();
+        _saved.LastJoinPassword = password;
+        SettingsStore.Save(_saved);
+        OpenShell(LocalAddresses.CmLink(IPAddress.Loopback, new HostSettings().HttpPort, password));
+    }
 
     // ---------- share mods ----------
 
@@ -762,7 +1077,11 @@ public partial class MainWindow : Window
                 : $"{shared} of {mods.Count} mod{(mods.Count == 1 ? "" : "s")} can be installed by friends who miss them.";
     }
 
-    private void TunnelCheck_Changed(object sender, RoutedEventArgs e) => UpdateModShareSummary();
+    private void TunnelCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        UpdateModShareSummary();
+        SetupChanged();
+    }
 
     private void OpenModShare_Click(object sender, RoutedEventArgs e)
     {
@@ -865,7 +1184,8 @@ public partial class MainWindow : Window
 
     private void OpenPresets_Click(object sender, RoutedEventArgs e)
     {
-        if (_hosting) { Warn("Stop the server before loading a preset."); return; }
+        // Also while starting: a preset would change the settings the start is using.
+        if (_hosting || _starting) { Warn("Stop the server before loading a preset."); return; }
         RefreshPresets();
         PresetNameBox.Text = _saved.ActivePreset ?? "";
         PresetsOverlay.Visibility = Visibility.Visible;
@@ -925,6 +1245,7 @@ public partial class MainWindow : Window
         SelectTrack(p.TrackId, p.TrackLayout);
         var wanted = new HashSet<string>(p.CarIds, StringComparer.OrdinalIgnoreCase);
         foreach (var c in _cars) c.IsSelected = wanted.Contains(c.Id);
+        _carView?.Refresh(); // for "Selected only"
         var missing = p.CarIds.Count(id => _cars.All(c => !string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)));
         if (missing > 0) AppendLog($"{missing} car(s) from this preset are not installed any more.");
         if (TrackCombo.SelectedItem is null) AppendLog($"The preset's track ({p.TrackName}) is not installed.");
@@ -962,7 +1283,7 @@ public partial class MainWindow : Window
     {
         if (sender is not Button { Tag: string text } button || text.Length == 0) return;
         Clipboard.SetText(text);
-        AppendLog("Copied: " + text);
+        AppendLog("Copied: " + HidePassword(text));
         // "Copied" feedback like the design: swap the label for a moment.
         if (button.Content is StackPanel { Children.Count: 2 } sp && sp.Children[1] is TextBlock label)
         {
@@ -986,8 +1307,13 @@ public partial class MainWindow : Window
     private void OpenShell(string target)
     {
         try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
-        catch (Exception ex) { AppendLog($"Could not open {target}: {ex.Message}"); }
+        // The exception message repeats the target, so hide the password in the whole line.
+        catch (Exception ex) { AppendLog(HidePassword($"Could not open {target}: {ex.Message}")); }
     }
+
+    /// <summary>For the log: masks the password in invite links (plainPassword=) and in the invite text.</summary>
+    private static string HidePassword(string text) =>
+        System.Text.RegularExpressions.Regex.Replace(text, @"(plainPassword=)[^&\s:'""]+|( Password: ).+", "$1$2***");
 
     // ---------- helpers ----------
 
