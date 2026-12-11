@@ -90,6 +90,7 @@ public partial class MainWindow : Window
         _settingsShown = true;
         ShowPresetBadge(_saved.ActivePreset);
         RefreshPresets();
+        _mode = _saved.JoinMode ? Mode.Join : Mode.Host;
         ApplyMode();
         UpdateTray();
         _ = StartFriendsAsync();
@@ -337,6 +338,11 @@ public partial class MainWindow : Window
     private void ApplyMode()
     {
         var host = _mode == Mode.Host;
+        if (_saved.JoinMode == host) // changed since it was saved
+        {
+            _saved.JoinMode = !host;
+            SetupChanged();
+        }
         HostModeButton.IsChecked = host;
         JoinModeButton.IsChecked = !host;
         SetupCard.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
