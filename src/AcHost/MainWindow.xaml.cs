@@ -103,6 +103,8 @@ public partial class MainWindow : Window
         if (acPath is null)
         {
             AppendLog("Assetto Corsa was not found automatically. Use Browse to pick its folder.");
+            _loadingContent = false;
+            CheckSetup(); // opens Advanced, where Browse is
             return;
         }
         await LoadContentAsync(acPath);
@@ -178,7 +180,11 @@ public partial class MainWindow : Window
 
     // ---------- saving the setup ----------
 
-    private void Setup_Changed(object sender, TextChangedEventArgs e) => SetupChanged();
+    private void Setup_Changed(object sender, TextChangedEventArgs e)
+    {
+        SetupChanged();
+        CheckSetup();
+    }
 
     /// <summary>Saves shortly after the last change, not on every key press.</summary>
     private void SetupChanged()
@@ -218,14 +224,94 @@ public partial class MainWindow : Window
         catch (Exception ex) { AppendLog("Could not save your settings: " + ex.Message); }
     }
 
+    // ---------- setup layout ----------
+
+    private const double MinCarListHeight = 160; // about three cars
+
+    /// <summary>
+    /// The car list gets whatever the Setup card has left. When that is too little (small window,
+    /// Advanced open) the list keeps its minimum and the card scrolls instead.
+    /// </summary>
+    private void SetupLayout_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        SetupPanel.Height = Math.Max(SetupScroll.ActualHeight, SetupTop.ActualHeight + MinCarListHeight);
+
+    // ---------- what's missing before Start ----------
+
+    private bool _loadingContent = true; // until the first read of the game folder ends
+    private bool _advancedInvalid;
+
+    /// <summary>
+    /// Says under the status what still has to be done before Start, and highlights those fields.
+    /// </summary>
+    /// <returns>The first field to fix, or null when the server can start.</returns>
+    private FrameworkElement? CheckSetup()
+    {
+        if (!_settingsShown) return null; // the fields don't show the saved setup yet
+
+        var noFolder = !_loadingContent && !_contentShown;
+        var noTrack = !_loadingContent && _contentShown && TrackCombo.SelectedItem is not TrackInfo;
+        var noCars = !_loadingContent && _contentShown && !_cars.Any(c => c.IsSelected);
+        var badSlots = !int.TryParse(SlotsBox.Text, out var slots) || slots < 1;
+        var badMinutes = !int.TryParse(MinutesBox.Text, out var minutes) || minutes < 5;
+
+        Highlight(AcPathBox, noFolder);
+        TrackFrame.BorderBrush = noTrack ? (Brush)FindResource("Error") : Brushes.Transparent;
+        CarListFrame.BorderBrush = (Brush)FindResource(noCars ? "Error" : "OutlineVariant");
+        Highlight(SlotsBox, badSlots);
+        Highlight(MinutesBox, badMinutes);
+
+        // Opens when something in there goes wrong; the user can close it again.
+        var advancedInvalid = noFolder || badSlots || badMinutes;
+        if (advancedInvalid && !_advancedInvalid) AdvancedToggle.IsChecked = true;
+        _advancedInvalid = advancedInvalid;
+
+        var missing = new List<string>();
+        if (noFolder) missing.Add("pick your Assetto Corsa folder under Advanced");
+        if (noTrack) missing.Add("pick a track");
+        if (noCars) missing.Add("pick at least one car");
+        if (badSlots) missing.Add("set player slots to 1 or more");
+        if (badMinutes) missing.Add("set the session length to 5 minutes or more");
+
+        StartHint.Text = _loadingContent ? "Reading your cars and tracks..."
+            : missing.Count > 0 ? $"Before you can start: {string.Join(", ", missing)}."
+            : "";
+        StartHint.Visibility = _mode == Mode.Host && !_hosting && !_starting && StartHint.Text.Length > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (_loadingContent) return SetupPanel;
+        if (noFolder) return AcPathBox;
+        if (noTrack) return TrackCombo;
+        if (noCars) return CarSearchBox;
+        if (badSlots) return SlotsBox;
+        return badMinutes ? MinutesBox : null;
+    }
+
+    private void Highlight(Control field, bool wrong)
+    {
+        if (wrong) field.BorderBrush = (Brush)FindResource("Error");
+        else field.ClearValue(Control.BorderBrushProperty);
+    }
+
+    private void ShowField(FrameworkElement field)
+    {
+        if (field == AcPathBox || field == SlotsBox || field == MinutesBox) AdvancedToggle.IsChecked = true;
+        UpdateLayout(); // a section that just opened has no position to scroll to before this
+        field.BringIntoView();
+        // Not the others: the focus colour of a text box would hide its red border.
+        if (field == TrackCombo || field == CarSearchBox) field.Focus();
+    }
+
     // ---------- content ----------
 
     private async Task LoadContentAsync(string acPath)
     {
         if (_saveTimer.IsEnabled) SaveSetup(); // the new list is ticked from the saved cars and track
         _contentShown = false;
+        _loadingContent = true;
         AcPathBox.Text = acPath;
         SetupPanel.IsEnabled = false;
+        CheckSetup();
         AppendLog($"Reading cars and tracks from {acPath}...");
         try
         {
@@ -259,7 +345,9 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _loadingContent = false;
             SetupPanel.IsEnabled = !_hosting;
+            CheckSetup();
         }
     }
 
@@ -283,20 +371,31 @@ public partial class MainWindow : Window
 
     private bool FilterCar(object o)
     {
+        var c = (CarItem)o;
+        if (SelectedOnlyCheck.IsChecked == true && !c.IsSelected) return false;
         var q = CarSearchBox.Text.Trim();
         if (q.Length == 0) return true;
-        var c = (CarItem)o;
         return c.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || c.Id.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
     private void CarSearchBox_TextChanged(object sender, TextChangedEventArgs e) => _carView?.Refresh();
+    // A car unticked while only selected ones are shown stays until the filter changes, so it can be ticked again.
+    private void SelectedOnly_Changed(object sender, RoutedEventArgs e) => _carView?.Refresh();
     private void Car_Toggled(object sender, RoutedEventArgs e) => UpdateCarCount();
+
+    private void ClearCars_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var c in _cars.Where(c => c.IsSelected).ToList()) c.IsSelected = false;
+        UpdateCarCount(); // rows scrolled out of sight don't raise Car_Toggled
+        _carView?.Refresh();
+    }
 
     private void UpdateCarCount()
     {
         var n = _cars.Count(c => c.IsSelected);
         CarCountText.Text = n == 0 ? "none selected" : $"{n} selected";
         UpdateHeader();
+        CheckSetup();
     }
 
     private void TrackCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -306,6 +405,7 @@ public partial class MainWindow : Window
             : "Player slots";
         UpdateHeader();
         SetupChanged();
+        CheckSetup();
     }
 
     private void Header_Changed(object sender, TextChangedEventArgs e)
@@ -323,7 +423,7 @@ public partial class MainWindow : Window
             return;
         }
         var name = ServerNameBox.Text.Trim();
-        HeaderTitle.Text = (name.Length > 0 ? name : "Night Touge Server").ToUpperInvariant();
+        HeaderTitle.Text = (name.Length > 0 ? name : "My Server").ToUpperInvariant();
         var track = TrackCombo.SelectedItem is TrackInfo t ? t.Name.ToUpperInvariant() : "NO TRACK";
         var cars = _cars.Count(c => c.IsSelected);
         HeaderTag.Text = $"{track} // {cars} CAR{(cars == 1 ? "" : "S")}";
@@ -354,7 +454,6 @@ public partial class MainWindow : Window
         ServerCard.Visibility = host ? Visibility.Collapsed : Visibility.Visible;
         PresetsButton.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
         OpenFolderButton.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
-        PortsText.Text = host ? "TCP+UDP 9600 · TCP 8081" : "LOCAL 127.0.0.1:8081";
         LogTitle.Text = host ? "SERVER LOG" : "TUNNEL LOG";
         LogEmptyText.Text = host
             ? "AssettoServer is not running. Console output will stream here once started."
@@ -438,7 +537,7 @@ public partial class MainWindow : Window
         {
             case HostState.Offline:
                 SetStatus("Outline", "SERVER OFFLINE", "IDLE", "OnSurfaceVariant",
-                    detail ?? "Configure your touge session on the left, then start the server.");
+                    detail ?? "Set up your server on the left, then press Start.");
                 SetMainButton(false, "", "Start");
                 ShareRunning.Visibility = Visibility.Collapsed;
                 ShareEmpty.Visibility = Visibility.Visible;
@@ -467,6 +566,7 @@ public partial class MainWindow : Window
         }
         if (state == HostState.Starting && _cancel is not null) ShowCancelButton();
         ShareStartButton.IsEnabled = state == HostState.Offline;
+        CheckSetup();
     }
 
     private void SetJoinState(JoinState state, string? detail = null)
@@ -501,17 +601,18 @@ public partial class MainWindow : Window
                 break;
         }
         if (state == JoinState.Connecting && _cancel is not null) ShowCancelButton();
+        CheckSetup(); // hides the hint about hosting
     }
 
     // ---------- hosting ----------
 
     private async Task StartHostingAsync()
     {
-        if (TrackCombo.SelectedItem is not TrackInfo track) { Warn("Pick a track first."); return; }
+        if (CheckSetup() is { } unfinished) { ShowField(unfinished); return; }
+        var track = (TrackInfo)TrackCombo.SelectedItem;
         var cars = _cars.Where(c => c.IsSelected).Select(c => c.Car).ToList();
-        if (cars.Count == 0) { Warn("Pick at least one car."); return; }
-        if (!int.TryParse(SlotsBox.Text, out var slots) || slots < 1) { Warn("Player slots must be a number of 1 or more."); return; }
-        if (!int.TryParse(MinutesBox.Text, out var minutes) || minutes < 5) { Warn("Session length must be at least 5 minutes."); return; }
+        var slots = int.Parse(SlotsBox.Text);
+        var minutes = int.Parse(MinutesBox.Text);
 
         var host = _saved.Host;
         host.ServerName = ServerNameBox.Text;
@@ -615,6 +716,7 @@ public partial class MainWindow : Window
             _cancel = null;
             _starting = false;
             SetBusy(false);
+            CheckSetup();
         }
     }
 
@@ -1143,6 +1245,7 @@ public partial class MainWindow : Window
         SelectTrack(p.TrackId, p.TrackLayout);
         var wanted = new HashSet<string>(p.CarIds, StringComparer.OrdinalIgnoreCase);
         foreach (var c in _cars) c.IsSelected = wanted.Contains(c.Id);
+        _carView?.Refresh(); // for "Selected only"
         var missing = p.CarIds.Count(id => _cars.All(c => !string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)));
         if (missing > 0) AppendLog($"{missing} car(s) from this preset are not installed any more.");
         if (TrackCombo.SelectedItem is null) AppendLog($"The preset's track ({p.TrackName}) is not installed.");

@@ -30,6 +30,37 @@
                 </StackPanel>
             </Grid>
         </DataTemplate>
+        <!-- Header of the collapsible Advanced section in Setup -->
+        <Style x:Key="AdvancedHeader" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <TextBlock x:Name="chevron" Style="{StaticResource Icon}" Text="&#xe5cc;" Margin="0,0,4,0"/>
+                            <TextBlock Text="Advanced" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="game folder, slots, session length, tunnel" FontSize="12"
+                                       Foreground="{StaticResource Outline}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="chevron" Property="Text" Value="&#xe5cf;"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource Primary}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource Primary}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- Share cards: one template per kind -->
         <DataTemplate DataType="{x:Type local:CodeEntry}">
             <Border Style="{StaticResource InnerCard}" Margin="0,8,0,0" BorderBrush="{StaticResource PrimaryContainer}">
@@ -143,7 +174,7 @@
                                 <TextBlock Text="AC HOST" Foreground="{StaticResource PandaInk}" FontFamily="{StaticResource HeadlineFont}"
                                            FontWeight="Bold" FontStyle="Italic" FontSize="15"/>
                             </Border>
-                            <TextBlock x:Name="HeaderTitle" Text="NIGHT TOUGE SERVER" Style="{StaticResource HeadlineMd}" Margin="12,0,0,0"/>
+                            <TextBlock x:Name="HeaderTitle" Text="MY SERVER" Style="{StaticResource HeadlineMd}" Margin="12,0,0,0"/>
                             <TextBlock x:Name="HeaderTag" Text="" Style="{StaticResource MonoSm}" Foreground="{StaticResource Primary}" Margin="12,2,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -154,8 +185,7 @@
                                     <ToggleButton x:Name="JoinModeButton" Content="JOIN" Style="{StaticResource ModeButton}" Click="Mode_Click"/>
                                 </StackPanel>
                             </Border>
-                            <TextBlock x:Name="PortsText" Text="TCP+UDP 9600 · TCP 8081" Style="{StaticResource MonoSm}" Margin="16,0,16,0"/>
-                            <Button x:Name="FriendsButton" Style="{StaticResource OutlinePrimaryButton}" Margin="0,0,8,0" Click="OpenFriends_Click">
+                            <Button x:Name="FriendsButton" Style="{StaticResource OutlinePrimaryButton}" Margin="16,0,8,0" Click="OpenFriends_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xe7ef;" Margin="0,0,6,0"/>
                                     <TextBlock Text="Friends"/>
@@ -185,122 +215,138 @@
 
                     <!-- Left rail: Setup (host) -->
                     <Border x:Name="SetupCard" Style="{StaticResource Card}">
-                        <DockPanel x:Name="SetupPanel" Style="{StaticResource LockablePanel}">
-                            <StackPanel DockPanel.Dock="Top">
-                                <Grid>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="SETUP" Style="{StaticResource HeadlineMd}"/>
-                                        <Border x:Name="PresetBadge" Style="{StaticResource Tag}" Margin="8,0,0,0" Visibility="Collapsed">
-                                            <TextBlock x:Name="PresetBadgeText" Style="{StaticResource MonoSm}" Foreground="{StaticResource Primary}"/>
-                                        </Border>
-                                    </StackPanel>
-                                    <Button Content="Load preset" Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Click="OpenPresets_Click"/>
-                                </Grid>
-
-                                <TextBlock Text="Assetto Corsa folder" Style="{StaticResource LabelMd}" Margin="0,12,0,4"/>
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="BrowseAc_Click">
+                        <ScrollViewer x:Name="SetupScroll" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-12,0"
+                                      SizeChanged="SetupLayout_SizeChanged">
+                            <DockPanel x:Name="SetupPanel" Style="{StaticResource LockablePanel}" Height="480" Margin="0,0,12,0">
+                                <StackPanel x:Name="SetupTop" DockPanel.Dock="Top" SizeChanged="SetupLayout_SizeChanged">
+                                    <Grid>
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xe2c7;" Foreground="{StaticResource OnSurfaceVariant}" Margin="0,0,6,0"/>
-                                            <TextBlock Text="Browse"/>
+                                            <TextBlock Text="SETUP" Style="{StaticResource HeadlineMd}"/>
+                                            <Border x:Name="PresetBadge" Style="{StaticResource Tag}" Margin="8,0,0,0" Visibility="Collapsed">
+                                                <TextBlock x:Name="PresetBadgeText" Style="{StaticResource MonoSm}" Foreground="{StaticResource Primary}"/>
+                                            </Border>
                                         </StackPanel>
-                                    </Button>
-                                    <TextBox x:Name="AcPathBox" Style="{StaticResource MonoInput}" FontSize="12" IsReadOnly="True"/>
-                                </DockPanel>
+                                        <Button Content="Load preset" Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Click="OpenPresets_Click"/>
+                                    </Grid>
 
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="12"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="Server name" Style="{StaticResource LabelMd}"/>
-                                        <TextBox x:Name="ServerNameBox" Tag="Enter server name" TextChanged="Header_Changed"/>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="Server name" Style="{StaticResource LabelMd}"/>
+                                            <TextBox x:Name="ServerNameBox" Tag="Enter server name" TextChanged="Header_Changed"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Password (optional)" Style="{StaticResource LabelMd}"/>
+                                            <TextBox x:Name="PasswordInput" Tag="No password" TextChanged="Setup_Changed"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="Track" Style="{StaticResource LabelMd}" Margin="0,12,0,4"/>
+                                    <!-- Frame: turns red while no track is picked -->
+                                    <Border x:Name="TrackFrame" Margin="-1" BorderThickness="1" CornerRadius="4" BorderBrush="Transparent">
+                                        <ComboBox x:Name="TrackCombo" IsTextSearchEnabled="True" TextSearch.TextPath="Name"
+                                                  ItemTemplate="{StaticResource TrackItem}" SelectionChanged="TrackCombo_SelectionChanged"/>
+                                    </Border>
+
+                                    <Grid Margin="0,10,0,0">
+                                        <TextBlock x:Name="ModShareSummary" Style="{StaticResource BodySm}" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" Margin="0,0,96,0"
+                                                   Text="Friends missing a mod can't install it from here yet."/>
+                                        <Button Content="Share mods" Style="{StaticResource LinkButton}" HorizontalAlignment="Right"
+                                                VerticalAlignment="Center" Click="OpenModShare_Click"
+                                                ToolTip="Let Content Manager install the track and cars for friends who don't have them"/>
+                                    </Grid>
+
+                                    <ToggleButton x:Name="AdvancedToggle" Style="{StaticResource AdvancedHeader}" HorizontalAlignment="Left"
+                                                  Margin="0,10,0,0"/>
+                                    <StackPanel Visibility="{Binding IsChecked, ElementName=AdvancedToggle, Converter={StaticResource BoolVis}}">
+                                        <TextBlock Text="Assetto Corsa folder" Style="{StaticResource LabelMd}" Margin="0,8,0,4"/>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="BrowseAc_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource Icon}" Text="&#xe2c7;" Foreground="{StaticResource OnSurfaceVariant}" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="Browse"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <TextBox x:Name="AcPathBox" Style="{StaticResource MonoInput}" FontSize="12" IsReadOnly="True"/>
+                                        </DockPanel>
+
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock x:Name="SlotsLabel" Text="Player slots" Style="{StaticResource LabelMd}"/>
+                                                <TextBox x:Name="SlotsBox" Style="{StaticResource MonoInput}" Text="8" TextChanged="Setup_Changed"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Session length (minutes)" Style="{StaticResource LabelMd}"/>
+                                                <TextBox x:Name="MinutesBox" Style="{StaticResource MonoInput}" Text="120" TextChanged="Setup_Changed"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <CheckBox x:Name="TunnelCheck" IsChecked="True" Margin="-8,6,0,0"
+                                                  Checked="TunnelCheck_Changed" Unchecked="TunnelCheck_Changed"
+                                                  ToolTip="Friends run AC Host, choose Join and paste your code. Works even when your router's ports are closed.">
+                                            <TextBlock TextWrapping="Wrap">Built-in tunnel: friends join with a code, even with closed ports</TextBlock>
+                                        </CheckBox>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Password (optional)" Style="{StaticResource LabelMd}"/>
-                                        <TextBox x:Name="PasswordInput" Tag="No password" TextChanged="Setup_Changed"/>
-                                    </StackPanel>
-                                </Grid>
 
-                                <TextBlock Text="Track" Style="{StaticResource LabelMd}" Margin="0,12,0,4"/>
-                                <ComboBox x:Name="TrackCombo" IsTextSearchEnabled="True" TextSearch.TextPath="Name"
-                                          ItemTemplate="{StaticResource TrackItem}" SelectionChanged="TrackCombo_SelectionChanged"/>
+                                    <Grid Margin="0,12,0,8">
+                                        <TextBlock Text="Cars" Style="{StaticResource LabelMd}" Margin="0"/>
+                                        <TextBlock x:Name="CarCountText" Text="none selected" Style="{StaticResource MonoSm}"
+                                                   Foreground="{StaticResource Primary}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource SecondaryButton}" Padding="10,6"
+                                                Margin="4,0,0,0" Click="ClearCars_Click" ToolTip="Untick all cars"/>
+                                        <CheckBox x:Name="SelectedOnlyCheck" DockPanel.Dock="Right" Content="Selected only" Margin="4,0,0,0"
+                                                  VerticalAlignment="Center" Checked="SelectedOnly_Changed" Unchecked="SelectedOnly_Changed"/>
+                                        <Grid>
+                                            <TextBox x:Name="CarSearchBox" Padding="36,8,12,8" FontSize="12"
+                                                     Tag="Filter cars..." TextChanged="CarSearchBox_TextChanged"/>
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xe8b6;" Foreground="{StaticResource OnSurfaceVariant}"
+                                                       Margin="12,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+                                        </Grid>
+                                    </DockPanel>
+                                </StackPanel>
 
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="12"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock x:Name="SlotsLabel" Text="Player slots" Style="{StaticResource LabelMd}"/>
-                                        <TextBox x:Name="SlotsBox" Style="{StaticResource MonoInput}" Text="8" TextChanged="Setup_Changed"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Session length (minutes)" Style="{StaticResource LabelMd}"/>
-                                        <TextBox x:Name="MinutesBox" Style="{StaticResource MonoInput}" Text="120" TextChanged="Setup_Changed"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <CheckBox x:Name="TunnelCheck" IsChecked="True" Margin="-8,10,0,0"
-                                          Checked="TunnelCheck_Changed" Unchecked="TunnelCheck_Changed"
-                                          ToolTip="Friends run AC Host, choose Join and paste your code. Works even when your router's ports are closed.">
-                                    <TextBlock TextWrapping="Wrap">Built-in tunnel: friends join with a code, even with closed ports</TextBlock>
-                                </CheckBox>
-
-                                <Grid Margin="0,10,0,0">
-                                    <TextBlock x:Name="ModShareSummary" Style="{StaticResource BodySm}" TextWrapping="Wrap"
-                                               VerticalAlignment="Center" Margin="0,0,96,0"
-                                               Text="Friends missing a mod can't install it from here yet."/>
-                                    <Button Content="Share mods" Style="{StaticResource LinkButton}" HorizontalAlignment="Right"
-                                            VerticalAlignment="Center" Click="OpenModShare_Click"
-                                            ToolTip="Let Content Manager install the track and cars for friends who don't have them"/>
-                                </Grid>
-
-                                <Grid Margin="0,12,0,8">
-                                    <TextBlock Text="Cars" Style="{StaticResource LabelMd}" Margin="0"/>
-                                    <TextBlock x:Name="CarCountText" Text="none selected" Style="{StaticResource MonoSm}"
-                                               Foreground="{StaticResource Primary}" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <Grid>
-                                    <TextBox x:Name="CarSearchBox" Padding="36,8,12,8" FontSize="12"
-                                             Tag="Filter cars (e.g. AE86, RX7, R32)..." TextChanged="CarSearchBox_TextChanged"/>
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xe8b6;" Foreground="{StaticResource OnSurfaceVariant}"
-                                               Margin="12,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"/>
-                                </Grid>
-                            </StackPanel>
-
-                            <Border Background="{StaticResource SurfLowest}" BorderBrush="{StaticResource OutlineVariant}"
-                                    BorderThickness="1" CornerRadius="3" Margin="0,8,0,0" Padding="4">
-                                <ListBox x:Name="CarList" Background="Transparent" BorderThickness="0"
-                                         ItemContainerStyle="{StaticResource PlainListItem}"
-                                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <CheckBox Style="{StaticResource CarRow}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                      ToolTip="{Binding Id}" Margin="0,0,0,2"
-                                                      Checked="Car_Toggled" Unchecked="Car_Toggled">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Border Width="64" Height="36" Background="{StaticResource Surf}" ClipToBounds="True">
-                                                        <Image local:Thumb.Path="{Binding Preview}" Stretch="UniformToFill"
-                                                               RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                    </Border>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="10,0,0,0"
-                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                </Grid>
-                                            </CheckBox>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </Border>
-                        </DockPanel>
+                                <Border x:Name="CarListFrame" Background="{StaticResource SurfLowest}" BorderBrush="{StaticResource OutlineVariant}"
+                                        BorderThickness="1" CornerRadius="3" Margin="0,8,0,0" Padding="4">
+                                    <ListBox x:Name="CarList" Background="Transparent" BorderThickness="0"
+                                             ItemContainerStyle="{StaticResource PlainListItem}"
+                                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Style="{StaticResource CarRow}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                          ToolTip="{Binding Id}" Margin="0,0,0,2"
+                                                          Checked="Car_Toggled" Unchecked="Car_Toggled">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Width="64" Height="36" Background="{StaticResource Surf}" ClipToBounds="True">
+                                                            <Image local:Thumb.Path="{Binding Preview}" Stretch="UniformToFill"
+                                                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="10,0,0,0"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    </Grid>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Border>
+                            </DockPanel>
+                        </ScrollViewer>
                     </Border>
 
                     <!-- Left rail: Join (join mode) -->
@@ -363,10 +409,12 @@
                                         </Border>
                                     </StackPanel>
                                     <TextBlock x:Name="StatusDetail" Style="{StaticResource BodySm}" Margin="0,4,0,0"
-                                               Text="Configure your touge session on the left, then start the server."/>
+                                               Text="Set up your server on the left, then press Start."/>
+                                    <TextBlock x:Name="StartHint" Style="{StaticResource BodySm}" Foreground="{StaticResource Error}"
+                                               Margin="0,4,0,0" Visibility="Collapsed"/>
                                 </StackPanel>
                                 <Button x:Name="MainButton" Grid.Column="1" Style="{StaticResource PrimaryButton}" Padding="24,12"
-                                        FontSize="14" Margin="16,0,0,0" Click="MainButton_Click">
+                                        FontSize="14" Margin="16,0,0,0" VerticalAlignment="Center" Click="MainButton_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="MainButtonIcon" Style="{StaticResource Icon}" Text="&#xe037;" FontSize="18" Margin="0,0,8,0"/>
                                         <TextBlock x:Name="MainButtonText" Text="Start"/>
@@ -420,9 +468,9 @@
                                             <TextBlock Style="{StaticResource Icon}" Text="&#xe648;" FontSize="20" Foreground="{StaticResource Primary}"
                                                        HorizontalAlignment="Center"/>
                                         </Border>
-                                        <TextBlock Text="No active touge session" Style="{StaticResource TitleMd}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                                        <TextBlock Text="Server isn't running" Style="{StaticResource TitleMd}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                                         <TextBlock Style="{StaticResource BodySm}" TextAlignment="Center" MaxWidth="420" Margin="0,4,0,0"
-                                                   Text="Start the server to get your join code, open UPnP ports and generate your clickable Discord join link and LAN IP."/>
+                                                   Text="Start the server to get a join code and links you can send to your friends."/>
                                         <Button x:Name="ShareStartButton" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center"
                                                 Margin="0,12,0,0" Padding="16,8" Click="MainButton_Click">
                                             <StackPanel Orientation="Horizontal">
