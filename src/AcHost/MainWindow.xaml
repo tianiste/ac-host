@@ -185,8 +185,7 @@
                                     <ToggleButton x:Name="JoinModeButton" Content="JOIN" Style="{StaticResource ModeButton}" Click="Mode_Click"/>
                                 </StackPanel>
                             </Border>
-                            <TextBlock x:Name="PortsText" Text="TCP+UDP 9600 · TCP 8081" Style="{StaticResource MonoSm}" Margin="16,0,16,0"/>
-                            <Button x:Name="FriendsButton" Style="{StaticResource OutlinePrimaryButton}" Margin="0,0,8,0" Click="OpenFriends_Click">
+                            <Button x:Name="FriendsButton" Style="{StaticResource OutlinePrimaryButton}" Margin="16,0,8,0" Click="OpenFriends_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xe7ef;" Margin="0,0,6,0"/>
                                     <TextBlock Text="Friends"/>

@@ -453,7 +453,6 @@ public partial class MainWindow : Window
         ServerCard.Visibility = host ? Visibility.Collapsed : Visibility.Visible;
         PresetsButton.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
         OpenFolderButton.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
-        PortsText.Text = host ? "TCP+UDP 9600 · TCP 8081" : "LOCAL 127.0.0.1:8081";
         LogTitle.Text = host ? "SERVER LOG" : "TUNNEL LOG";
         LogEmptyText.Text = host
             ? "AssettoServer is not running. Console output will stream here once started."
