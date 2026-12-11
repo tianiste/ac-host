@@ -20,7 +20,6 @@ limitation when it is found; remove it when it is fixed.
 | Practice session only | No qualifying or race sessions | v1 scope | 2026-12-08 |
 | Driver list not yet checked with a real driver on the server | Names or cars could show differently than expected | Built from the AssettoServer v0.0.54 source; needs a live test | 2026-12-11 |
 | The open log takes the driver list's place | The host can't see both at once; **Hide log** brings the list back | Not enough room for both in the smallest window | 2026-12-11 |
-| README screenshots show the layout from before the driver list | The share card and log look different in the app | Need new screenshots of a running server | 2026-12-11 |
 | After a crash, router ports can stay open on routers that refuse UPnP leases | Those routers keep the mapping until AC Host is launched again, which removes it (the server itself always stops with AC Host) | Such routers only accept permanent mappings (UPnP error 725) | 2026-12-08 |
 | UPnP lease renewal and leftover cleanup not yet tested on a real router | A router that rejects leases in an unexpected way could fail to map | Needs a test on a few routers | 2026-12-08 |
 | The ZeroTier C# wrapper (1.8.4) is buggy and unmaintained | We use only its Node class and native DLL; sockets are our own P/Invoke | See spikes/zerotier | 2026-12-08 |

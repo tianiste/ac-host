@@ -51,7 +51,7 @@ once for permission to add a firewall rule. Say yes. After a few seconds the sta
 **3. Share.** Under **Share with friends**, press **Copy code** (or **Copy invite**, which adds a short
 message and your password) and send it to your friends, for example on Discord.
 
-![Server running, with a join code and links](docs/images/host-running.png)
+![Server running, with a join code and the driver list](docs/images/host-running.png)
 
 There are three kinds of invites. The join code is shown first; the links and addresses are under
 **Other ways to join** (already open if there is no join code).
