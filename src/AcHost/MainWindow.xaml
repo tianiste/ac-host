@@ -301,12 +301,18 @@
                                         <TextBlock x:Name="CarCountText" Text="none selected" Style="{StaticResource MonoSm}"
                                                    Foreground="{StaticResource Primary}" HorizontalAlignment="Right"/>
                                     </Grid>
-                                    <Grid>
-                                        <TextBox x:Name="CarSearchBox" Padding="36,8,12,8" FontSize="12"
-                                                 Tag="Filter cars (e.g. AE86, RX7, R32)..." TextChanged="CarSearchBox_TextChanged"/>
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xe8b6;" Foreground="{StaticResource OnSurfaceVariant}"
-                                                   Margin="12,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"/>
-                                    </Grid>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource SecondaryButton}" Padding="10,6"
+                                                Margin="4,0,0,0" Click="ClearCars_Click" ToolTip="Untick all cars"/>
+                                        <CheckBox x:Name="SelectedOnlyCheck" DockPanel.Dock="Right" Content="Selected only" Margin="4,0,0,0"
+                                                  VerticalAlignment="Center" Checked="SelectedOnly_Changed" Unchecked="SelectedOnly_Changed"/>
+                                        <Grid>
+                                            <TextBox x:Name="CarSearchBox" Padding="36,8,12,8" FontSize="12"
+                                                     Tag="Filter cars..." TextChanged="CarSearchBox_TextChanged"/>
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xe8b6;" Foreground="{StaticResource OnSurfaceVariant}"
+                                                       Margin="12,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+                                        </Grid>
+                                    </DockPanel>
                                 </StackPanel>
 
                                 <Border Background="{StaticResource SurfLowest}" BorderBrush="{StaticResource OutlineVariant}"

@@ -295,14 +295,24 @@ public partial class MainWindow : Window
 
     private bool FilterCar(object o)
     {
+        var c = (CarItem)o;
+        if (SelectedOnlyCheck.IsChecked == true && !c.IsSelected) return false;
         var q = CarSearchBox.Text.Trim();
         if (q.Length == 0) return true;
-        var c = (CarItem)o;
         return c.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || c.Id.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
     private void CarSearchBox_TextChanged(object sender, TextChangedEventArgs e) => _carView?.Refresh();
+    // A car unticked while only selected ones are shown stays until the filter changes, so it can be ticked again.
+    private void SelectedOnly_Changed(object sender, RoutedEventArgs e) => _carView?.Refresh();
     private void Car_Toggled(object sender, RoutedEventArgs e) => UpdateCarCount();
+
+    private void ClearCars_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var c in _cars.Where(c => c.IsSelected).ToList()) c.IsSelected = false;
+        UpdateCarCount(); // rows scrolled out of sight don't raise Car_Toggled
+        _carView?.Refresh();
+    }
 
     private void UpdateCarCount()
     {
@@ -1148,6 +1158,7 @@ public partial class MainWindow : Window
         SelectTrack(p.TrackId, p.TrackLayout);
         var wanted = new HashSet<string>(p.CarIds, StringComparer.OrdinalIgnoreCase);
         foreach (var c in _cars) c.IsSelected = wanted.Contains(c.Id);
+        _carView?.Refresh(); // for "Selected only"
         var missing = p.CarIds.Count(id => _cars.All(c => !string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)));
         if (missing > 0) AppendLog($"{missing} car(s) from this preset are not installed any more.");
         if (TrackCombo.SelectedItem is null) AppendLog($"The preset's track ({p.TrackName}) is not installed.");
