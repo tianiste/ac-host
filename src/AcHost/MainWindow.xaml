@@ -351,6 +351,7 @@
 
                     <!-- Left rail: Join (join mode) -->
                     <Border x:Name="JoinCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <TextBlock Text="JOIN A FRIEND" Style="{StaticResource HeadlineMd}" HorizontalAlignment="Left"/>
                             <TextBlock Text="Join code" Style="{StaticResource LabelMd}" Margin="0,16,0,4"/>
@@ -381,6 +382,7 @@
                             <TextBlock Style="{StaticResource BodySm}" Margin="0,10,0,0"
                                        Text="You need Content Manager. If you're missing the host's track or a car, Content Manager shows Install when the host shares it. Joining doesn't change anything on your router or firewall."/>
                         </StackPanel>
+                        </ScrollViewer>
                     </Border>
 
                     <!-- Right stack -->
