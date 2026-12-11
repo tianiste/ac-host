@@ -169,7 +169,8 @@ If the router doesn't open the ports, the **Internet** row says **not available*
 | Friend: "Port 8082 is in use, so mods the host shares can't be downloaded" | Another program uses port `8082` on the friend's PC | Close that program and connect again. Joining itself still works. |
 | Friend can't join while hosting their own server | Joining uses local ports `9600` and `8081` | Stop the other server first |
 
-The log at the bottom of the window shows each step. If something fails, the reason is there.
+Press **Show log** at the bottom of the window to see each step. It opens by itself when
+something fails, with the reason in it.
 
 ## FAQ
 

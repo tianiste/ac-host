@@ -18,15 +18,21 @@ public partial class MainWindow
         {
             _driverPoll?.Cancel();
             _driverPoll = null;
-            DriversCard.Visibility = Visibility.Collapsed;
+            ShowDriversCard();
             return;
         }
-        DriversCard.Visibility = Visibility.Visible;
         if (_driverPoll is not null) return;
         _driverPoll = new CancellationTokenSource();
         ShowDriversMessage("Checking who's on the server...");
+        // A log opened by an earlier failure makes way again once a server runs.
+        if (_logOpenedByFailure) SetLogOpen(false);
+        _logOpenedByFailure = false;
+        ShowDriversCard();
         _ = PollDriversAsync(_saved.Host.HttpPort, _driverPoll.Token);
     }
+
+    private void ShowDriversCard() =>
+        DriversCard.Visibility = _driverPoll is not null && !_logOpen ? Visibility.Visible : Visibility.Collapsed;
 
     private async Task PollDriversAsync(int httpPort, CancellationToken ct)
     {

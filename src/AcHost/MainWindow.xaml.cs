@@ -444,6 +444,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppendLog("Error: " + ex.Message);
+            OpenLogOnFailure();
             Warn(ex.Message);
             _stopRequested = true;
             _server.Stop();
@@ -535,6 +536,7 @@ public partial class MainWindow : Window
     {
         if (_stopRequested) return;
         AppendLog($"AssettoServer exited (code {code}). Check the log above for the reason.");
+        OpenLogOnFailure();
         _hosting = false;
         await StopTunnelHostAsync();
         _ = _ports.UnmapAsync();
@@ -632,6 +634,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppendLog("Could not connect: " + ex.Message);
+            OpenLogOnFailure();
             await DisposeJoinAsync();
             SetJoinState(JoinState.Idle, ex.Message);
         }
