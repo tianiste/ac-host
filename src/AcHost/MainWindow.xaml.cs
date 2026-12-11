@@ -422,7 +422,7 @@ public partial class MainWindow : Window
             return;
         }
         var name = ServerNameBox.Text.Trim();
-        HeaderTitle.Text = (name.Length > 0 ? name : "Night Touge Server").ToUpperInvariant();
+        HeaderTitle.Text = (name.Length > 0 ? name : "My Server").ToUpperInvariant();
         var track = TrackCombo.SelectedItem is TrackInfo t ? t.Name.ToUpperInvariant() : "NO TRACK";
         var cars = _cars.Count(c => c.IsSelected);
         HeaderTag.Text = $"{track} // {cars} CAR{(cars == 1 ? "" : "S")}";
@@ -535,7 +535,7 @@ public partial class MainWindow : Window
         {
             case HostState.Offline:
                 SetStatus("Outline", "SERVER OFFLINE", "IDLE", "OnSurfaceVariant",
-                    detail ?? "Configure your touge session on the left, then start the server.");
+                    detail ?? "Set up your server on the left, then press Start.");
                 SetMainButton(false, "", "Start");
                 ShareRunning.Visibility = Visibility.Collapsed;
                 ShareEmpty.Visibility = Visibility.Visible;

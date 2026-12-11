@@ -174,7 +174,7 @@
                                 <TextBlock Text="AC HOST" Foreground="{StaticResource PandaInk}" FontFamily="{StaticResource HeadlineFont}"
                                            FontWeight="Bold" FontStyle="Italic" FontSize="15"/>
                             </Border>
-                            <TextBlock x:Name="HeaderTitle" Text="NIGHT TOUGE SERVER" Style="{StaticResource HeadlineMd}" Margin="12,0,0,0"/>
+                            <TextBlock x:Name="HeaderTitle" Text="MY SERVER" Style="{StaticResource HeadlineMd}" Margin="12,0,0,0"/>
                             <TextBlock x:Name="HeaderTag" Text="" Style="{StaticResource MonoSm}" Foreground="{StaticResource Primary}" Margin="12,2,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -409,7 +409,7 @@
                                         </Border>
                                     </StackPanel>
                                     <TextBlock x:Name="StatusDetail" Style="{StaticResource BodySm}" Margin="0,4,0,0"
-                                               Text="Configure your touge session on the left, then start the server."/>
+                                               Text="Set up your server on the left, then press Start."/>
                                     <TextBlock x:Name="StartHint" Style="{StaticResource BodySm}" Foreground="{StaticResource Error}"
                                                Margin="0,4,0,0" Visibility="Collapsed"/>
                                 </StackPanel>
@@ -456,9 +456,9 @@
                                             <TextBlock Style="{StaticResource Icon}" Text="&#xe648;" FontSize="20" Foreground="{StaticResource Primary}"
                                                        HorizontalAlignment="Center"/>
                                         </Border>
-                                        <TextBlock Text="No active touge session" Style="{StaticResource TitleMd}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                                        <TextBlock Text="Server isn't running" Style="{StaticResource TitleMd}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                                         <TextBlock Style="{StaticResource BodySm}" TextAlignment="Center" MaxWidth="420" Margin="0,4,0,0"
-                                                   Text="Start the server to get your join code, open UPnP ports and generate your clickable Discord join link and LAN IP."/>
+                                                   Text="Start the server to get a join code and links you can send to your friends."/>
                                         <Button x:Name="ShareStartButton" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center"
                                                 Margin="0,12,0,0" Padding="16,8" Click="MainButton_Click">
                                             <StackPanel Orientation="Horizontal">
