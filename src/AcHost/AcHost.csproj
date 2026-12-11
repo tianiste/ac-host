@@ -10,7 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AcHost</RootNamespace>
     <AssemblyName>AcHost</AssemblyName>
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationIcon>Assets\AcHost.ico</ApplicationIcon>
