@@ -102,7 +102,8 @@ public partial class MainWindow : Window
         if (acPath is null)
         {
             AppendLog("Assetto Corsa was not found automatically. Use Browse to pick its folder.");
-            AdvancedToggle.IsChecked = true; // Browse is in there
+            _loadingContent = false;
+            CheckSetup(); // opens Advanced, where Browse is
             return;
         }
         await LoadContentAsync(acPath);
@@ -178,7 +179,11 @@ public partial class MainWindow : Window
 
     // ---------- saving the setup ----------
 
-    private void Setup_Changed(object sender, TextChangedEventArgs e) => SetupChanged();
+    private void Setup_Changed(object sender, TextChangedEventArgs e)
+    {
+        SetupChanged();
+        CheckSetup();
+    }
 
     /// <summary>Saves shortly after the last change, not on every key press.</summary>
     private void SetupChanged()
@@ -229,14 +234,83 @@ public partial class MainWindow : Window
     private void SetupLayout_SizeChanged(object sender, SizeChangedEventArgs e) =>
         SetupPanel.Height = Math.Max(SetupScroll.ActualHeight, SetupTop.ActualHeight + MinCarListHeight);
 
+    // ---------- what's missing before Start ----------
+
+    private bool _loadingContent = true; // until the first read of the game folder ends
+    private bool _advancedInvalid;
+
+    /// <summary>
+    /// Says under the status what still has to be done before Start, and highlights those fields.
+    /// </summary>
+    /// <returns>The first field to fix, or null when the server can start.</returns>
+    private FrameworkElement? CheckSetup()
+    {
+        if (!_settingsShown) return null; // the fields don't show the saved setup yet
+
+        var noFolder = !_loadingContent && !_contentShown;
+        var noTrack = !_loadingContent && _contentShown && TrackCombo.SelectedItem is not TrackInfo;
+        var noCars = !_loadingContent && _contentShown && !_cars.Any(c => c.IsSelected);
+        var badSlots = !int.TryParse(SlotsBox.Text, out var slots) || slots < 1;
+        var badMinutes = !int.TryParse(MinutesBox.Text, out var minutes) || minutes < 5;
+
+        Highlight(AcPathBox, noFolder);
+        TrackFrame.BorderBrush = noTrack ? (Brush)FindResource("Error") : Brushes.Transparent;
+        CarListFrame.BorderBrush = (Brush)FindResource(noCars ? "Error" : "OutlineVariant");
+        Highlight(SlotsBox, badSlots);
+        Highlight(MinutesBox, badMinutes);
+
+        // Opens when something in there goes wrong; the user can close it again.
+        var advancedInvalid = noFolder || badSlots || badMinutes;
+        if (advancedInvalid && !_advancedInvalid) AdvancedToggle.IsChecked = true;
+        _advancedInvalid = advancedInvalid;
+
+        var missing = new List<string>();
+        if (noFolder) missing.Add("pick your Assetto Corsa folder under Advanced");
+        if (noTrack) missing.Add("pick a track");
+        if (noCars) missing.Add("pick at least one car");
+        if (badSlots) missing.Add("set player slots to 1 or more");
+        if (badMinutes) missing.Add("set the session length to 5 minutes or more");
+
+        StartHint.Text = _loadingContent ? "Reading your cars and tracks..."
+            : missing.Count > 0 ? $"Before you can start: {string.Join(", ", missing)}."
+            : "";
+        StartHint.Visibility = _mode == Mode.Host && !_hosting && !_starting && StartHint.Text.Length > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (_loadingContent) return SetupPanel;
+        if (noFolder) return AcPathBox;
+        if (noTrack) return TrackCombo;
+        if (noCars) return CarSearchBox;
+        if (badSlots) return SlotsBox;
+        return badMinutes ? MinutesBox : null;
+    }
+
+    private void Highlight(Control field, bool wrong)
+    {
+        if (wrong) field.BorderBrush = (Brush)FindResource("Error");
+        else field.ClearValue(Control.BorderBrushProperty);
+    }
+
+    private void ShowField(FrameworkElement field)
+    {
+        if (field == AcPathBox || field == SlotsBox || field == MinutesBox) AdvancedToggle.IsChecked = true;
+        UpdateLayout(); // a section that just opened has no position to scroll to before this
+        field.BringIntoView();
+        // Not the others: the focus colour of a text box would hide its red border.
+        if (field == TrackCombo || field == CarSearchBox) field.Focus();
+    }
+
     // ---------- content ----------
 
     private async Task LoadContentAsync(string acPath)
     {
         if (_saveTimer.IsEnabled) SaveSetup(); // the new list is ticked from the saved cars and track
         _contentShown = false;
+        _loadingContent = true;
         AcPathBox.Text = acPath;
         SetupPanel.IsEnabled = false;
+        CheckSetup();
         AppendLog($"Reading cars and tracks from {acPath}...");
         try
         {
@@ -267,11 +341,12 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppendLog("Could not read the game content: " + ex.Message);
-            AdvancedToggle.IsChecked = true;
         }
         finally
         {
+            _loadingContent = false;
             SetupPanel.IsEnabled = !_hosting;
+            CheckSetup();
         }
     }
 
@@ -319,6 +394,7 @@ public partial class MainWindow : Window
         var n = _cars.Count(c => c.IsSelected);
         CarCountText.Text = n == 0 ? "none selected" : $"{n} selected";
         UpdateHeader();
+        CheckSetup();
     }
 
     private void TrackCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -328,6 +404,7 @@ public partial class MainWindow : Window
             : "Player slots";
         UpdateHeader();
         SetupChanged();
+        CheckSetup();
     }
 
     private void Header_Changed(object sender, TextChangedEventArgs e)
@@ -488,6 +565,7 @@ public partial class MainWindow : Window
         }
         if (state == HostState.Starting && _cancel is not null) ShowCancelButton();
         ShareStartButton.IsEnabled = state == HostState.Offline;
+        CheckSetup();
     }
 
     private void SetJoinState(JoinState state, string? detail = null)
@@ -522,17 +600,18 @@ public partial class MainWindow : Window
                 break;
         }
         if (state == JoinState.Connecting && _cancel is not null) ShowCancelButton();
+        CheckSetup(); // hides the hint about hosting
     }
 
     // ---------- hosting ----------
 
     private async Task StartHostingAsync()
     {
-        if (TrackCombo.SelectedItem is not TrackInfo track) { Warn("Pick a track first."); return; }
+        if (CheckSetup() is { } unfinished) { ShowField(unfinished); return; }
+        var track = (TrackInfo)TrackCombo.SelectedItem;
         var cars = _cars.Where(c => c.IsSelected).Select(c => c.Car).ToList();
-        if (cars.Count == 0) { Warn("Pick at least one car."); return; }
-        if (!int.TryParse(SlotsBox.Text, out var slots) || slots < 1) { Warn("Player slots must be a number of 1 or more."); return; }
-        if (!int.TryParse(MinutesBox.Text, out var minutes) || minutes < 5) { Warn("Session length must be at least 5 minutes."); return; }
+        var slots = int.Parse(SlotsBox.Text);
+        var minutes = int.Parse(MinutesBox.Text);
 
         var host = _saved.Host;
         host.ServerName = ServerNameBox.Text;
@@ -635,6 +714,7 @@ public partial class MainWindow : Window
             _cancel = null;
             _starting = false;
             SetBusy(false);
+            CheckSetup();
         }
     }
 
