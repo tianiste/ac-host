@@ -408,8 +408,8 @@
                                         <TextBlock Text="No active touge session" Style="{StaticResource TitleMd}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                                         <TextBlock Style="{StaticResource BodySm}" TextAlignment="Center" MaxWidth="420" Margin="0,4,0,0"
                                                    Text="Start the server to get your join code, open UPnP ports and generate your clickable Discord join link and LAN IP."/>
-                                        <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Padding="16,8"
-                                                Click="MainButton_Click">
+                                        <Button x:Name="ShareStartButton" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center"
+                                                Margin="0,12,0,0" Padding="16,8" Click="MainButton_Click">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Style="{StaticResource Icon}" Text="&#xe037;" Margin="0,0,6,0"/>
                                                 <TextBlock Text="Start server"/>

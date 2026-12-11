@@ -35,6 +35,8 @@ public partial class MainWindow : Window
     private Mode _mode = Mode.Host;
     private bool _busy, _stopRequested, _hosting, _joined, _starting;
     private bool _confirmingClose, _sessionEnding;
+    private CancellationTokenSource? _cancel; // set while a start or a connect can be cancelled
+    private long _cancelSince;
     private TunnelHost? _tunnelHost;
     private TunnelJoin? _tunnelJoin;
     private ContentServer? _contentServer;
@@ -295,6 +297,11 @@ public partial class MainWindow : Window
 
     private async void MainButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_cancel is not null)
+        {
+            if (sender == MainButton) CancelInProgress();
+            return;
+        }
         if (_busy) return;
         if (_mode == Mode.Host)
         {
@@ -306,6 +313,29 @@ public partial class MainWindow : Window
             if (_joined) await DisconnectAsync();
             else await ConnectAsync();
         }
+    }
+
+    // ---------- cancel ----------
+
+    /// <summary>Turns the main button into Cancel (once the state is set to Starting or Connecting).</summary>
+    private CancellationTokenSource BeginCancellable()
+    {
+        _cancelSince = Environment.TickCount64;
+        return _cancel = new CancellationTokenSource();
+    }
+
+    private void ShowCancelButton(bool cancelling = false) =>
+        SetMainButton(true, "", cancelling ? "Cancelling..." : "Cancel", enabled: !cancelling);
+
+    private void CancelInProgress()
+    {
+        if (_cancel is not { IsCancellationRequested: false } cancel) return;
+        // The second half of a double-click on Start or Connect is not a request to cancel.
+        if (Environment.TickCount64 - _cancelSince < System.Windows.Forms.SystemInformation.DoubleClickTime) return;
+        ShowCancelButton(cancelling: true);
+        StatusDetail.Text = "Cancelling...";
+        AppendLog("Cancelling...");
+        cancel.Cancel(); // last: the cancelled work may resume right inside this call
     }
 
     // ---------- status bar ----------
@@ -363,6 +393,8 @@ public partial class MainWindow : Window
                 LogBadge.Foreground = (Brush)FindResource("Secondary");
                 break;
         }
+        if (state == HostState.Starting && _cancel is not null) ShowCancelButton();
+        ShareStartButton.IsEnabled = state == HostState.Offline;
     }
 
     private void SetJoinState(JoinState state, string? detail = null)
@@ -396,6 +428,7 @@ public partial class MainWindow : Window
                 LogBadge.Foreground = (Brush)FindResource("Secondary");
                 break;
         }
+        if (state == JoinState.Connecting && _cancel is not null) ShowCancelButton();
     }
 
     // ---------- hosting ----------
@@ -422,13 +455,18 @@ public partial class MainWindow : Window
 
         SetBusy(true);
         _starting = true;
+        using var cancel = BeginCancellable();
+        var ct = cancel.Token;
         SetupPanel.IsEnabled = false;
         SetHostState(HostState.Starting, "Preparing the server...");
         _share.Clear();
         var log = new Progress<string>(s => AppendLog(s));
+        Task<PortMapResult>? mapTask = null;
+        Task<string?>? tunnelTask = null;
         try
         {
-            await ServerInstall.InstallAsync(log);
+            await Task.Run(() => ServerInstall.InstallAsync(log, ct), ct);
+            ct.ThrowIfCancellationRequested();
             ServerInstall.LinkContent(_saved.AcPath);
             ConfigWriter.Write(ServerInstall.CfgDir, host, track, cars);
             var shared = ContentShare.WriteManifest(ServerInstall.CfgDir, _saved.AcPath, track, cars, _saved.ModShares,
@@ -437,12 +475,18 @@ public partial class MainWindow : Window
             if (track.Pitboxes is { } pits && slots > pits)
                 AppendLog($"The track has only {pits} pit boxes, so the server uses {pits} slots.");
 
-            if (!Firewall.RuleExists())
+            var ruleExists = await Task.Run(Firewall.RuleExists).WaitAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            if (!ruleExists)
             {
                 SetHostState(HostState.Starting, "Asking Windows to allow the server through the firewall...");
                 AppendLog("Adding a Windows Firewall rule (Windows will ask for permission).");
-                if (Firewall.AddRule(ServerInstall.ExePath)) AppendLog("Firewall rule added.");
-                else AppendLog("No firewall rule was added. Friends using the internet link may not be able to connect.");
+                // Cancel only stops waiting: the Windows prompt can't be taken back.
+                var added = await Task.Run(() => Firewall.AddRule(ServerInstall.ExePath)).WaitAsync(ct);
+                ct.ThrowIfCancellationRequested();
+                AppendLog(added
+                    ? "Firewall rule added."
+                    : "No firewall rule was added. Friends using the internet link may not be able to connect.");
             }
 
             AppendLog("Starting AssettoServer...");
@@ -452,48 +496,77 @@ public partial class MainWindow : Window
 
             SetHostState(HostState.Starting, "Opening router ports (UPnP) and the built-in tunnel...");
             // Off the UI thread, so closing the window can wait for it and then remove the ports.
-            var mapTask = Task.Run(() => _ports.MapAsync(host.TcpUdpPort, host.HttpPort, TimeSpan.FromSeconds(6)));
-            var tunnelTask = _saved.TunnelEnabled ? StartTunnelHostAsync(host, log) : Task.FromResult<string?>(null);
+            mapTask = Task.Run(() => _ports.MapAsync(host.TcpUdpPort, host.HttpPort, TimeSpan.FromSeconds(6)));
+            tunnelTask = _saved.TunnelEnabled ? StartTunnelHostAsync(host, log, ct) : Task.FromResult<string?>(null);
+            await Task.WhenAll(mapTask, tunnelTask).WaitAsync(ct);
+            // Cancel may have been pressed just as both finished. Nothing awaits between here and
+            // Running, so after this check it can't be pressed any more.
+            ct.ThrowIfCancellationRequested();
             var map = await mapTask;
             var tunnelError = await tunnelTask;
             AppendLog(map.Message);
 
             if (_server.IsRunning)
             {
+                _cancel = null;
                 ShowShareInfo(map, host, tunnelError);
                 SetHostState(HostState.Running);
                 HostingChanged();
             }
             else
             {
-                await StopTunnelHostAsync();
-                await _ports.UnmapAsync();
+                _cancel = null;
+                SetHostState(HostState.Starting, "Stopping...");
+                AppendLog("AssettoServer stopped while starting. Check the log above for the reason.");
+                await AbortStartAsync(mapTask, tunnelTask);
+                SetHostState(HostState.Offline, "The server stopped on its own. The log shows why.");
             }
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            await AbortStartAsync(mapTask, tunnelTask);
+            AppendLog("Start cancelled.");
+            SetHostState(HostState.Offline);
         }
         catch (Exception ex)
         {
+            _cancel = null;
+            SetHostState(HostState.Starting, "Stopping...");
             AppendLog("Error: " + ex.Message);
             Warn(ex.Message);
-            _stopRequested = true;
-            _server.Stop();
-            await StopTunnelHostAsync();
-            _hosting = false;
-            SetupPanel.IsEnabled = true;
+            await AbortStartAsync(mapTask, tunnelTask);
             SetHostState(HostState.Offline);
         }
         finally
         {
+            _cancel = null;
             _starting = false;
             SetBusy(false);
         }
     }
 
+    /// <summary>Undoes a start that failed or was cancelled, however far it got.</summary>
+    private async Task AbortStartAsync(Task? mapTask, Task? tunnelTask)
+    {
+        _stopRequested = true;
+        _server.Stop();
+        // Neither can be interrupted halfway: let them finish, so everything they opened gets closed.
+        await Task.WhenAll(mapTask ?? Task.CompletedTask, tunnelTask ?? Task.CompletedTask)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await StopTunnelHostAsync();
+        if (mapTask is not null) await _ports.UnmapAsync();
+        _hosting = false;
+        SetupPanel.IsEnabled = true;
+        _share.Clear();
+    }
+
     /// <returns>null when the tunnel is up, otherwise the reason it isn't.</returns>
-    private async Task<string?> StartTunnelHostAsync(HostSettings host, IProgress<string> log)
+    private async Task<string?> StartTunnelHostAsync(HostSettings host, IProgress<string> log, CancellationToken ct)
     {
         try
         {
-            await ZtService.EnsureStartedAsync(log);
+            await ZtService.EnsureStartedAsync(log, ct);
+            ct.ThrowIfCancellationRequested();
             var tunnel = new TunnelHost(host.HttpPort, host.TcpUdpPort, _contentServer is null ? 0 : host.ContentPort);
             tunnel.Log += s => Dispatcher.BeginInvoke(() => AppendLog(s));
             tunnel.FriendsChanged += _ => Dispatcher.BeginInvoke(() =>
@@ -503,6 +576,10 @@ public partial class MainWindow : Window
             tunnel.Start();
             _tunnelHost = tunnel;
             return null;
+        }
+        catch (Exception ex) when (ct.IsCancellationRequested)
+        {
+            return ex.Message;
         }
         catch (Exception ex)
         {
@@ -565,6 +642,7 @@ public partial class MainWindow : Window
     {
         if (_stopRequested) return;
         AppendLog($"AssettoServer exited (code {code}). Check the log above for the reason.");
+        if (_starting) return; // StartHostingAsync notices and cleans up
         _hosting = false;
         await StopTunnelHostAsync();
         _ = _ports.UnmapAsync();
@@ -632,12 +710,15 @@ public partial class MainWindow : Window
         SettingsStore.Save(_saved);
 
         SetBusy(true);
+        using var cancel = BeginCancellable();
+        var ct = cancel.Token;
         JoinCodeBox.IsEnabled = false;
         var log = new Progress<string>(s => AppendLog(s));
         try
         {
             SetJoinState(JoinState.Connecting, "Starting the built-in tunnel...");
-            await ZtService.EnsureStartedAsync(log);
+            await ZtService.EnsureStartedAsync(log, ct);
+            ct.ThrowIfCancellationRequested();
             if (hostId == ZtService.NodeId)
                 throw new InvalidOperationException("That's this PC's own join code. Use Join myself in Host mode instead.");
 
@@ -649,7 +730,9 @@ public partial class MainWindow : Window
 
             SetJoinState(JoinState.Connecting, $"Looking for {ZtService.FormatCode(hostId)}. This can take up to a minute the first time...");
             AppendLog($"Connecting to {ZtService.FormatCode(hostId)} through the tunnel...");
-            var info = await join.ProbeAsync(TimeSpan.FromSeconds(75));
+            var info = await join.ProbeAsync(TimeSpan.FromSeconds(75), ct);
+            ct.ThrowIfCancellationRequested(); // Cancel pressed just as the host answered
+            _cancel = null;
             ShowServerInfo(info);
             AppendLog($"Connected: {info.Name} on {info.Track}.");
             _joined = true;
@@ -659,14 +742,22 @@ public partial class MainWindow : Window
             // Let the host know who joined, so both can add each other as friends.
             if (_friendLink is { } link) _ = link.SayHiAsync(hostId);
         }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            await DisposeJoinAsync();
+            AppendLog("Connecting cancelled.");
+            SetJoinState(JoinState.Idle);
+        }
         catch (Exception ex)
         {
+            _cancel = null;
             AppendLog("Could not connect: " + ex.Message);
             await DisposeJoinAsync();
             SetJoinState(JoinState.Idle, ex.Message);
         }
         finally
         {
+            _cancel = null;
             JoinCodeBox.IsEnabled = !_joined;
             SetBusy(false);
         }
