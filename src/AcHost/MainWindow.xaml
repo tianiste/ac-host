@@ -338,13 +338,13 @@
                     </Border>
 
                     <!-- Right stack -->
-                    <Grid Grid.Column="2">
+                    <Grid x:Name="RightColumn" Grid.Column="2" SizeChanged="ShareSpace_Changed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="16"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="16"/>
-                            <RowDefinition Height="*" MinHeight="160"/>
+                            <RowDefinition Height="*" MinHeight="140"/>
                         </Grid.RowDefinitions>
 
                         <!-- Status bar -->
@@ -376,7 +376,7 @@
                         </Border>
 
                         <!-- Share with friends (host) -->
-                        <Border x:Name="ShareCard" Grid.Row="2" Style="{StaticResource Card}">
+                        <Border x:Name="ShareCard" Grid.Row="2" Style="{StaticResource Card}" Padding="16,12" SizeChanged="ShareSpace_Changed">
                             <StackPanel>
                                 <Grid>
                                     <TextBlock Text="SHARE WITH FRIENDS" Style="{StaticResource HeadlineMd}" HorizontalAlignment="Left"/>
@@ -389,14 +389,26 @@
                                     </Button>
                                 </Grid>
 
-                                <StackPanel x:Name="ShareRunning" Visibility="Collapsed" Margin="0,8,0,0">
-                                    <TextBlock Style="{StaticResource BodySm}"
-                                               Text="Friends with AC Host use the join code (Join tab). Others get a link: it's clickable in Discord and opens Content Manager straight to your server, or they add the IP:port in Content Manager's Online tab."/>
-                                    <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
-                                        <ItemsControl x:Name="ShareList"/>
+                                <StackPanel x:Name="ShareRunning" Visibility="Collapsed">
+                                    <ScrollViewer x:Name="ShareScroll" VerticalScrollBarVisibility="Auto">
+                                        <StackPanel>
+                                            <ItemsControl x:Name="ShareList"/>
+                                            <Button x:Name="OtherWaysButton" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left"
+                                                    Margin="0,8,0,0" Click="OtherWays_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock x:Name="OtherWaysIcon" Style="{StaticResource Icon}" Text="&#xe5cf;" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="Other ways to join"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <StackPanel x:Name="OtherWays" Visibility="Collapsed">
+                                                <TextBlock Style="{StaticResource BodySm}" Margin="0,8,0,0"
+                                                           Text="For friends without AC Host. A link is clickable in Discord and opens Content Manager straight to your server, or they add the IP:port in Content Manager's Online tab."/>
+                                                <ItemsControl x:Name="OtherShareList"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="PasswordNote" Style="{StaticResource BodySm}" Foreground="{StaticResource Primary}"
+                                                       Margin="0,10,0,0" Visibility="Collapsed"/>
+                                        </StackPanel>
                                     </ScrollViewer>
-                                    <TextBlock x:Name="PasswordNote" Style="{StaticResource BodySm}" Foreground="{StaticResource Primary}"
-                                               Margin="0,10,0,0" Visibility="Collapsed"/>
                                 </StackPanel>
 
                                 <Grid x:Name="ShareEmpty" Margin="0,12,0,0">
@@ -476,24 +488,71 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Log -->
-                        <Border Grid.Row="4" Style="{StaticResource Card}">
+                        <!-- Drivers (host, while running) and log -->
+                        <Grid Grid.Row="4">
+                        <Grid.RowDefinitions>
+                            <RowDefinition x:Name="DriversRow" Height="*"/>
+                            <RowDefinition x:Name="LogRow" Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Border x:Name="DriversCard" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="Collapsed">
                             <DockPanel>
-                                <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                                    <TextBlock Text="DRIVERS" Style="{StaticResource HeadlineMd}"/>
+                                    <Border x:Name="DriverCountTag" Style="{StaticResource Tag}" Margin="8,0,0,0" Visibility="Collapsed">
+                                        <TextBlock x:Name="DriverCountText" Style="{StaticResource MonoSm}" Foreground="{StaticResource Secondary}"/>
+                                    </Border>
+                                </StackPanel>
+                                <Grid Margin="0,8,0,0">
+                                    <ScrollViewer x:Name="DriverScroll" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="DriverList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,3">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Ellipse Width="8" Height="8" Fill="{StaticResource Secondary}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource LabelLg}"
+                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name, Mode=OneWay}"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Car, Mode=OneWay}" Style="{StaticResource BodySm}" Margin="12,0,8,0"
+                                                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                                   ToolTip="{Binding Car, Mode=OneWay}"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock x:Name="DriversMessage" Style="{StaticResource BodySm}" TextWrapping="Wrap" TextAlignment="Center"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,8"/>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Log -->
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,6">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Top">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="LogTitle" Text="SERVER LOG" Style="{StaticResource HeadlineMd}"/>
                                         <Border Style="{StaticResource Tag}" Margin="8,0,0,0">
                                             <TextBlock x:Name="LogBadge" Text="OFFLINE" Style="{StaticResource MonoSm}"/>
                                         </Border>
                                     </StackPanel>
-                                    <Button x:Name="OpenFolderButton" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Click="OpenFolder_Click">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="OpenFolderButton" Style="{StaticResource SecondaryButton}" Click="OpenFolder_Click">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Style="{StaticResource Icon}" Text="&#xe2c8;" Foreground="{StaticResource OnSurfaceVariant}" Margin="0,0,6,0"/>
                                             <TextBlock Text="Open server folder"/>
                                         </StackPanel>
                                     </Button>
+                                    <Button x:Name="LogToggle" Content="Show log" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
+                                            Click="LogToggle_Click"/>
+                                    </StackPanel>
                                 </Grid>
-                                <Grid>
+                                <Grid x:Name="LogBody" Margin="0,10,0,0" Visibility="Collapsed">
                                     <Border Background="{StaticResource SurfLowest}" BorderBrush="{StaticResource OutlineVariant}"
                                             BorderThickness="1" CornerRadius="3" Padding="12,8">
                                         <ListBox x:Name="LogList" Background="Transparent" BorderThickness="0"
@@ -510,17 +569,18 @@
                                             </ListBox.ItemTemplate>
                                         </ListBox>
                                     </Border>
-                                    <Border x:Name="LogEmpty" Style="{StaticResource EmptyState}">
+                                    <Border x:Name="LogEmpty" Style="{StaticResource EmptyState}" Padding="12">
                                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <TextBlock Style="{StaticResource Icon}" Text="&#xeb8e;" FontSize="22" Foreground="{StaticResource Outline}"
                                                        HorizontalAlignment="Center"/>
-                                            <TextBlock x:Name="LogEmptyText" Style="{StaticResource MonoSm}" Margin="0,6,0,0" TextAlignment="Center"
+                                            <TextBlock x:Name="LogEmptyText" Style="{StaticResource MonoSm}" Margin="0,6,0,0" TextAlignment="Center" TextWrapping="Wrap"
                                                        Text="AssettoServer is not running. Console output will stream here once started."/>
                                         </StackPanel>
                                     </Border>
                                 </Grid>
                             </DockPanel>
                         </Border>
+                        </Grid>
                     </Grid>
                 </Grid>
             </Grid>
