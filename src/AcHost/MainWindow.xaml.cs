@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     private TunnelJoin? _tunnelJoin;
     private ContentServer? _contentServer;
     private int _joinTicks;
+    private string? _joinPasswordCode; // join code the typed password belongs to
 
     public MainWindow()
     {
@@ -47,7 +48,7 @@ public partial class MainWindow : Window
         JoinSteps.ItemsSource = new[]
         {
             new JoinStep("01", "Your friend presses Start in AC Host (with the built-in tunnel on) and sends you their join code."),
-            new JoinStep("02", "Paste the code above and press Connect."),
+            new JoinStep("02", "Paste the code above, add the password if they gave you one, and press Connect."),
             new JoinStep("03", "Press Open in Content Manager, pick a car and drive. Missing a mod? Press Install there if the host shares it."),
         };
         _server.Output += line => Dispatcher.BeginInvoke(() => AppendLog(line, fromServer: true));
@@ -78,6 +79,7 @@ public partial class MainWindow : Window
         MinutesBox.Text = _saved.Host.SessionMinutes.ToString();
         TunnelCheck.IsChecked = _saved.TunnelEnabled;
         JoinCodeBox.Text = _saved.LastJoinCode ?? "";
+        JoinPasswordBox.Text = _saved.LastJoinPassword ?? ""; // after the code: it belongs to that code
         ShowPresetBadge(_saved.ActivePreset);
         RefreshPresets();
         ApplyMode();
@@ -590,6 +592,9 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter && !_joined && !_busy) MainButton_Click(sender, e);
     }
 
+    private void JoinPasswordBox_TextChanged(object sender, TextChangedEventArgs e) =>
+        _joinPasswordCode = ZtService.TryParseCode(JoinCodeBox.Text, out var id) ? ZtService.FormatCode(id) : null;
+
     private async Task ConnectAsync()
     {
         if (!ZtService.TryParseCode(JoinCodeBox.Text, out var hostId))
@@ -597,7 +602,11 @@ public partial class MainWindow : Window
             Warn("A join code looks like 8FDDB-95969 (10 letters and digits). Ask your friend to copy it again.");
             return;
         }
-        _saved.LastJoinCode = ZtService.FormatCode(hostId);
+        var code = ZtService.FormatCode(hostId);
+        // A password typed for another host must not reach this one.
+        if (_joinPasswordCode is not null && _joinPasswordCode != code) JoinPasswordBox.Clear();
+        _saved.LastJoinCode = code;
+        _saved.LastJoinPassword = JoinPasswordBox.Text.Trim();
         SettingsStore.Save(_saved);
 
         SetBusy(true);
@@ -710,8 +719,14 @@ public partial class MainWindow : Window
         catch (Exception) { return null; }
     }
 
-    private void OpenCm_Click(object sender, RoutedEventArgs e) =>
-        OpenShell(LocalAddresses.CmLink(IPAddress.Loopback, new HostSettings().HttpPort));
+    private void OpenCm_Click(object sender, RoutedEventArgs e)
+    {
+        // Read now, so a password typed after connecting counts too.
+        var password = JoinPasswordBox.Text.Trim();
+        _saved.LastJoinPassword = password;
+        SettingsStore.Save(_saved);
+        OpenShell(LocalAddresses.CmLink(IPAddress.Loopback, new HostSettings().HttpPort, password));
+    }
 
     // ---------- share mods ----------
 

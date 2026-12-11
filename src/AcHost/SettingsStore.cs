@@ -39,6 +39,8 @@ public sealed class SavedSettings
     public List<string> CarIds { get; set; } = new();
     public bool TunnelEnabled { get; set; } = true;
     public string? LastJoinCode { get; set; }
+    /// <summary>Server password typed for <see cref="LastJoinCode"/>; never used for another code.</summary>
+    public string? LastJoinPassword { get; set; }
     public string? ActivePreset { get; set; }
     public List<Preset> Presets { get; set; } = new();
     /// <summary>How each mod is shared with friends who miss it, keyed "cars/id" or "tracks/id" (lower case).</summary>

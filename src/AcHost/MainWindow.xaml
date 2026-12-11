@@ -312,6 +312,9 @@
                                      Tag="XXXXX-XXXXX" CharacterCasing="Upper" MaxLength="16" KeyDown="JoinCodeBox_KeyDown"/>
                             <TextBlock Style="{StaticResource BodySm}" Margin="0,8,0,0"
                                        Text="Works through the built-in tunnel, so it doesn't matter whether anyone's router ports are open."/>
+                            <TextBlock Text="Password (if the server has one)" Style="{StaticResource LabelMd}" Margin="0,12,0,4"/>
+                            <TextBox x:Name="JoinPasswordBox" Tag="No password" TextChanged="JoinPasswordBox_TextChanged"
+                                     KeyDown="JoinCodeBox_KeyDown"/>
 
                             <TextBlock Text="How it works" Style="{StaticResource LabelMd}" Margin="0,20,0,4"/>
                             <ItemsControl x:Name="JoinSteps">

@@ -97,7 +97,8 @@ You need Content Manager. If you're missing the host's track or a car and the ho
 Content Manager shows **Install** for it.
 
 1. Your friend presses **Start** and sends you their join code.
-2. Open AC Host, switch to **JOIN** at the top, paste the code and press **Connect**.
+2. Open AC Host, switch to **JOIN** at the top, paste the code, type the password if the server has
+   one, and press **Connect**.
    The first time this can take up to a minute.
 3. When it says **CONNECTED**, press **Open in Content Manager**, pick a car and drive.
 
@@ -186,7 +187,8 @@ still works, but friends using the internet link may not get through.
 
 **Is my password in the link?**
 Yes. Links fill the password in for your friends, so anyone you send a link to can join. It is
-also in the **Copy invite** text, for friends who type the address by hand or use the join code.
+also in the **Copy invite** text, for friends who type the address by hand or use the join code
+(they type it on the **JOIN** screen).
 
 **What is CGNAT?**
 Some internet providers share one public address between many customers. Then nobody outside can
