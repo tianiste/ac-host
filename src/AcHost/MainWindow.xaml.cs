@@ -977,7 +977,7 @@ public partial class MainWindow : Window
     {
         if (sender is not Button { Tag: string text } button || text.Length == 0) return;
         Clipboard.SetText(text);
-        AppendLog("Copied: " + text);
+        AppendLog("Copied: " + HidePassword(text));
         // "Copied" feedback like the design: swap the label for a moment.
         if (button.Content is StackPanel { Children.Count: 2 } sp && sp.Children[1] is TextBlock label)
         {
@@ -1001,8 +1001,13 @@ public partial class MainWindow : Window
     private void OpenShell(string target)
     {
         try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
-        catch (Exception ex) { AppendLog($"Could not open {target}: {ex.Message}"); }
+        // The exception message repeats the target, so hide the password in the whole line.
+        catch (Exception ex) { AppendLog(HidePassword($"Could not open {target}: {ex.Message}")); }
     }
+
+    /// <summary>For the log: masks the password in invite links (plainPassword=) and in the invite text.</summary>
+    private static string HidePassword(string text) =>
+        System.Text.RegularExpressions.Regex.Replace(text, @"(plainPassword=)[^&\s:'""]+|( Password: ).+", "$1$2***");
 
     // ---------- helpers ----------
 
