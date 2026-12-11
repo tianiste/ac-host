@@ -102,6 +102,7 @@ public partial class MainWindow : Window
         if (acPath is null)
         {
             AppendLog("Assetto Corsa was not found automatically. Use Browse to pick its folder.");
+            AdvancedToggle.IsChecked = true; // Browse is in there
             return;
         }
         await LoadContentAsync(acPath);
@@ -217,6 +218,17 @@ public partial class MainWindow : Window
         catch (Exception ex) { AppendLog("Could not save your settings: " + ex.Message); }
     }
 
+    // ---------- setup layout ----------
+
+    private const double MinCarListHeight = 160; // about three cars
+
+    /// <summary>
+    /// The car list gets whatever the Setup card has left. When that is too little (small window,
+    /// Advanced open) the list keeps its minimum and the card scrolls instead.
+    /// </summary>
+    private void SetupLayout_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        SetupPanel.Height = Math.Max(SetupScroll.ActualHeight, SetupTop.ActualHeight + MinCarListHeight);
+
     // ---------- content ----------
 
     private async Task LoadContentAsync(string acPath)
@@ -255,6 +267,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppendLog("Could not read the game content: " + ex.Message);
+            AdvancedToggle.IsChecked = true;
         }
         finally
         {

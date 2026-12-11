@@ -38,9 +38,10 @@ steps in the [code signing policy](CODE_SIGNING_POLICY.md#changes-to-your-pc-and
 ## Host a server in 3 steps
 
 **1. Set up.** AC Host finds your Assetto Corsa folder through Steam and lists your cars and tracks,
-mods included. If it can't find the game, press **Browse** and pick the `assettocorsa` folder.
-Then pick a **Track**, tick the **Cars** you want and, if you like, set a server name and a password.
-Leave **Built-in tunnel** ticked.
+mods included. If it can't find the game, **Advanced** opens by itself: press **Browse** there and
+pick the `assettocorsa` folder. Then pick a **Track**, tick the **Cars** you want and, if you like,
+set a server name and a password. Player slots, session length and the **Built-in tunnel** (leave it
+ticked) are under **Advanced**.
 
 **2. Press Start.** The first time, AC Host downloads the server (AssettoServer). Windows then asks
 once for permission to add a firewall rule. Say yes. After a few seconds the status turns green:
