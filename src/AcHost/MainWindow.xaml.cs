@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ShareList.ItemsSource = _share;
+        OtherShareList.ItemsSource = _otherShare;
         LogList.ItemsSource = _log;
         JoinSteps.ItemsSource = new[]
         {
@@ -550,6 +551,7 @@ public partial class MainWindow : Window
     private void ShowShareInfo(PortMapResult map, HostSettings host, string? tunnelError)
     {
         _share.Clear();
+        _otherShare.Clear();
         var port = host.HttpPort;
         var pw = host.Password.Length > 0 ? $" Password: {host.Password}" : "";
 
@@ -567,17 +569,19 @@ public partial class MainWindow : Window
         }
 
         if (map.Success && map.ExternalIp is { } ext)
-            _share.Add(Address("Internet", ext, port, host.Password, "Works for friends anywhere. Ports were opened with UPnP."));
+            _otherShare.Add(Address("Internet", ext, port, host.Password, "Works for friends anywhere. Ports were opened with UPnP."));
         else
-            _share.Add(new ProblemEntry("Internet", "not available", map.Message,
+            _otherShare.Add(new ProblemEntry("Internet", "not available", map.Message,
                 $"Fix: use the join code above, or all of you join the same Radmin VPN network (free) and use the VPN " +
                 $"address, or forward TCP+UDP {host.TcpUdpPort} and TCP {port} to this PC on your router."));
 
         var locals = LocalAddresses.Get();
         foreach (var vpn in locals.Where(a => a.Kind == AddressKind.Vpn))
-            _share.Add(Address(vpn.Label, vpn.Ip, port, host.Password, "For friends in the same VPN network."));
+            _otherShare.Add(Address(vpn.Label, vpn.Ip, port, host.Password, "For friends in the same VPN network."));
         foreach (var lan in locals.Where(a => a.Kind == AddressKind.Lan))
-            _share.Add(Address(lan.Label, lan.Ip, port, host.Password, "Only for people on your own Wi-Fi or LAN."));
+            _otherShare.Add(Address(lan.Label, lan.Ip, port, host.Password, "Only for people on your own Wi-Fi or LAN."));
+        // Without a join code these are the only way in, so don't hide them.
+        ShowOtherWays(_tunnelHost is null);
 
         PasswordNote.Visibility = host.Password.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         PasswordNote.Text = $"Password: {host.Password}. It's already in the links and the invite text; friends who type the address by hand need it.";

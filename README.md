@@ -51,7 +51,8 @@ message and your password) and send it to your friends, for example on Discord.
 
 ![Server running, with a join code and links](docs/images/host-running.png)
 
-You can see three kinds of invites:
+There are three kinds of invites. The join code is shown first; the links and addresses are under
+**Other ways to join** (already open if there is no join code).
 
 | Invite | Who it's for | Needs open ports? |
 |--------|--------------|-------------------|
@@ -153,7 +154,8 @@ ports (UPnP) or you forwarded them yourself.
 
 The quickest fix is almost always: **use the join code**. It doesn't depend on ports.
 
-If the router doesn't open the ports, the **Internet** row says **not available** and tells you why:
+If the router doesn't open the ports, the **Internet** row (under **Other ways to join**) says
+**not available** and tells you why:
 
 ![Internet link not available](docs/images/host-no-upnp.png)
 

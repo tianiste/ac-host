@@ -335,13 +335,13 @@
                     </Border>
 
                     <!-- Right stack -->
-                    <Grid Grid.Column="2">
+                    <Grid x:Name="RightColumn" Grid.Column="2" SizeChanged="ShareSpace_Changed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="16"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="16"/>
-                            <RowDefinition Height="*" MinHeight="160"/>
+                            <RowDefinition Height="*" MinHeight="140"/>
                         </Grid.RowDefinitions>
 
                         <!-- Status bar -->
@@ -373,7 +373,7 @@
                         </Border>
 
                         <!-- Share with friends (host) -->
-                        <Border x:Name="ShareCard" Grid.Row="2" Style="{StaticResource Card}">
+                        <Border x:Name="ShareCard" Grid.Row="2" Style="{StaticResource Card}" Padding="16,12" SizeChanged="ShareSpace_Changed">
                             <StackPanel>
                                 <Grid>
                                     <TextBlock Text="SHARE WITH FRIENDS" Style="{StaticResource HeadlineMd}" HorizontalAlignment="Left"/>
@@ -386,14 +386,26 @@
                                     </Button>
                                 </Grid>
 
-                                <StackPanel x:Name="ShareRunning" Visibility="Collapsed" Margin="0,8,0,0">
-                                    <TextBlock Style="{StaticResource BodySm}"
-                                               Text="Friends with AC Host use the join code (Join tab). Others get a link: it's clickable in Discord and opens Content Manager straight to your server, or they add the IP:port in Content Manager's Online tab."/>
-                                    <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
-                                        <ItemsControl x:Name="ShareList"/>
+                                <StackPanel x:Name="ShareRunning" Visibility="Collapsed">
+                                    <ScrollViewer x:Name="ShareScroll" VerticalScrollBarVisibility="Auto">
+                                        <StackPanel>
+                                            <ItemsControl x:Name="ShareList"/>
+                                            <Button x:Name="OtherWaysButton" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left"
+                                                    Margin="0,8,0,0" Click="OtherWays_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock x:Name="OtherWaysIcon" Style="{StaticResource Icon}" Text="&#xe5cf;" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="Other ways to join"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <StackPanel x:Name="OtherWays" Visibility="Collapsed">
+                                                <TextBlock Style="{StaticResource BodySm}" Margin="0,8,0,0"
+                                                           Text="For friends without AC Host. A link is clickable in Discord and opens Content Manager straight to your server, or they add the IP:port in Content Manager's Online tab."/>
+                                                <ItemsControl x:Name="OtherShareList"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="PasswordNote" Style="{StaticResource BodySm}" Foreground="{StaticResource Primary}"
+                                                       Margin="0,10,0,0" Visibility="Collapsed"/>
+                                        </StackPanel>
                                     </ScrollViewer>
-                                    <TextBlock x:Name="PasswordNote" Style="{StaticResource BodySm}" Foreground="{StaticResource Primary}"
-                                               Margin="0,10,0,0" Visibility="Collapsed"/>
                                 </StackPanel>
 
                                 <Grid x:Name="ShareEmpty" Margin="0,12,0,0">
@@ -517,7 +529,7 @@
                         </Border>
 
                         <!-- Log -->
-                        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,10" VerticalAlignment="Stretch">
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,6">
                             <DockPanel>
                                 <Grid DockPanel.Dock="Top">
                                     <StackPanel Orientation="Horizontal">
@@ -554,11 +566,11 @@
                                             </ListBox.ItemTemplate>
                                         </ListBox>
                                     </Border>
-                                    <Border x:Name="LogEmpty" Style="{StaticResource EmptyState}">
+                                    <Border x:Name="LogEmpty" Style="{StaticResource EmptyState}" Padding="12">
                                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <TextBlock Style="{StaticResource Icon}" Text="&#xeb8e;" FontSize="22" Foreground="{StaticResource Outline}"
                                                        HorizontalAlignment="Center"/>
-                                            <TextBlock x:Name="LogEmptyText" Style="{StaticResource MonoSm}" Margin="0,6,0,0" TextAlignment="Center"
+                                            <TextBlock x:Name="LogEmptyText" Style="{StaticResource MonoSm}" Margin="0,6,0,0" TextAlignment="Center" TextWrapping="Wrap"
                                                        Text="AssettoServer is not running. Console output will stream here once started."/>
                                         </StackPanel>
                                     </Border>
