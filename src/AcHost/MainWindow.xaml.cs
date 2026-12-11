@@ -33,7 +33,8 @@ public partial class MainWindow : Window
     private SavedSettings _saved = new();
     private ICollectionView? _carView;
     private Mode _mode = Mode.Host;
-    private bool _busy, _stopRequested, _hosting, _joined;
+    private bool _busy, _stopRequested, _hosting, _joined, _starting;
+    private bool _confirmingClose, _sessionEnding;
     private TunnelHost? _tunnelHost;
     private TunnelJoin? _tunnelJoin;
     private ContentServer? _contentServer;
@@ -54,6 +55,8 @@ public partial class MainWindow : Window
         _server.Exited += code => Dispatcher.BeginInvoke(() => OnServerExited(code));
         _ports.Log += line => Dispatcher.BeginInvoke(() => AppendLog(line));
         _joinTimer.Tick += async (_, _) => await JoinTickAsync();
+        // Windows is shutting down or logging off: close without asking anything.
+        Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
     }
 
     // ---------- window ----------
@@ -97,6 +100,12 @@ public partial class MainWindow : Window
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         if (HideToTray()) { e.Cancel = true; return; }
+        if (!ConfirmClose())
+        {
+            e.Cancel = true;
+            _quitting = false; // the next X hides to the tray again
+            return;
+        }
         _joinTimer.Stop();
         _stopRequested = true;
         _server.Stop();
@@ -116,6 +125,25 @@ public partial class MainWindow : Window
         _ports.Dispose();
         _tray?.Dispose();
         ZtService.Shutdown();
+    }
+
+    /// <returns>False when the user wants to keep the server they are hosting.</returns>
+    private bool ConfirmClose()
+    {
+        if (_sessionEnding || !(_hosting || _starting)) return true;
+        var friends = _tunnelHost?.FriendCount ?? 0;
+        var text = _starting ? "Your server is still starting." : "Your server is running.";
+        if (friends > 0) text += $" {friends} friend{(friends == 1 ? " is" : "s are")} connected and will be disconnected.";
+        text += "\n\nClose AC Host and stop the server?";
+
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        _confirmingClose = true;
+        try
+        {
+            return MessageBox.Show(this, text, "AC Host", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) == MessageBoxResult.Yes;
+        }
+        finally { _confirmingClose = false; }
     }
 
     /// <summary>
@@ -393,6 +421,7 @@ public partial class MainWindow : Window
         SettingsStore.Save(_saved);
 
         SetBusy(true);
+        _starting = true;
         SetupPanel.IsEnabled = false;
         SetHostState(HostState.Starting, "Preparing the server...");
         _share.Clear();
@@ -422,7 +451,8 @@ public partial class MainWindow : Window
             _hosting = true;
 
             SetHostState(HostState.Starting, "Opening router ports (UPnP) and the built-in tunnel...");
-            var mapTask = _ports.MapAsync(host.TcpUdpPort, host.HttpPort, TimeSpan.FromSeconds(6));
+            // Off the UI thread, so closing the window can wait for it and then remove the ports.
+            var mapTask = Task.Run(() => _ports.MapAsync(host.TcpUdpPort, host.HttpPort, TimeSpan.FromSeconds(6)));
             var tunnelTask = _saved.TunnelEnabled ? StartTunnelHostAsync(host, log) : Task.FromResult<string?>(null);
             var map = await mapTask;
             var tunnelError = await tunnelTask;
@@ -453,6 +483,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _starting = false;
             SetBusy(false);
         }
     }
