@@ -18,7 +18,9 @@ public sealed class TunnelJoin : IDisposable
     private readonly int _httpPort, _gamePort, _contentPort;
     private readonly List<Thread> _threads = new();
     private readonly ConcurrentDictionary<TcpPipe, byte> _pipes = new();
-    private readonly ConcurrentDictionary<EndPoint, ZtSocket> _udp = new();
+    /// <summary>libzt allows about 1000 sockets per process, so flows nobody uses any more must go.</summary>
+    private static readonly TimeSpan UdpIdle = TimeSpan.FromSeconds(120);
+    private readonly ConcurrentDictionary<EndPoint, UdpFlow> _udp = new();
     private TcpListener? _httpListener, _gameListener, _contentListener;
     private Socket? _udpLocal;
     private volatile bool _running;
@@ -92,20 +94,31 @@ public sealed class TunnelJoin : IDisposable
 
     private void ConnectAndPipe(Socket os, int ztPort)
     {
-        var zt = ZtSocket.Tcp();
+        ZtSocket? zt = null;
         try
         {
+            zt = ZtSocket.Tcp();
             zt.Connect(_host, ztPort, 15000);
         }
         catch (Exception ex)
         {
             Log?.Invoke($"Could not reach the host through the tunnel: {ex.Message}");
-            zt.Dispose();
+            zt?.Dispose();
             os.Dispose();
             return;
         }
-        var pipe = TcpPipe.Start(zt, os, p => _pipes.TryRemove(p, out _));
-        _pipes[pipe] = 0;
+        var pipe = new TcpPipe(zt, os, p => _pipes.TryRemove(p, out _));
+        _pipes[pipe] = 0; // before it starts, so closing at once still removes it
+        pipe.Start();
+    }
+
+    /// <summary>One local UDP sender (the game, or a lobby check) and its socket to the host.</summary>
+    private sealed class UdpFlow(ZtSocket zt)
+    {
+        public readonly ZtSocket Zt = zt;
+        private long _lastUsed = Environment.TickCount64;
+        public void Used() => Volatile.Write(ref _lastUsed, Environment.TickCount64);
+        public bool IsIdle => Environment.TickCount64 - Volatile.Read(ref _lastUsed) > UdpIdle.TotalMilliseconds;
     }
 
     private void UdpLoop()
@@ -119,45 +132,56 @@ public sealed class TunnelJoin : IDisposable
             catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionReset) { continue; }
             catch (Exception) { return; } // socket closed
 
-            if (!_udp.TryGetValue(from, out var zt))
+            if (!_udp.TryGetValue(from, out var flow))
             {
-                zt = ZtSocket.Udp();
+                ZtSocket? zt = null;
                 try
                 {
+                    zt = ZtSocket.Udp();
                     zt.Bind(0);
                     zt.Connect(_host, ZtService.GameUdpPort, 0);
                 }
                 catch (Exception ex)
                 {
                     Log?.Invoke($"Tunnel UDP failed: {ex.Message}");
-                    zt.Dispose();
+                    zt?.Dispose();
                     continue;
                 }
-                _udp[from] = zt;
+                flow = new UdpFlow(zt);
+                _udp[from] = flow;
                 var local = from;
-                var session = zt;
-                new Thread(() => UdpBack(session, local)) { IsBackground = true, Name = "join-udp-back" }.Start();
+                var started = flow;
+                new Thread(() => UdpBack(started, local)) { IsBackground = true, Name = "join-udp-back" }.Start();
             }
-            zt.Send(buf, 0, n);
+            flow.Used();
+            flow.Zt.Send(buf, 0, n);
         }
     }
 
-    private void UdpBack(ZtSocket zt, EndPoint local)
+    private void UdpBack(UdpFlow flow, EndPoint local)
     {
+        var zt = flow.Zt;
         var buf = new byte[2048];
         while (_running && !zt.IsClosed)
         {
+            if (flow.IsIdle)
+            {
+                _udp.TryRemove(local, out _); // first, so the next packet opens a new flow
+                zt.Dispose();
+                return;
+            }
             if (!zt.WaitReadable(250)) continue;
             int n;
             while ((n = zt.TryReceive(buf, 0, buf.Length)) > 0)
             {
-                try { _udpLocal?.SendTo(buf, 0, n, SocketFlags.None, local); } catch (Exception) { return; }
+                flow.Used();
+                try { _udpLocal?.SendTo(buf, 0, n, SocketFlags.None, local); } catch (Exception) { /* the loop ends when the socket is closed */ }
             }
         }
     }
 
     /// <summary>Asks the host's server for its details through the tunnel, retrying while the path is found.</summary>
-    public async Task<ServerInfo> ProbeAsync(TimeSpan timeout, CancellationToken ct = default)
+    public static async Task<ServerInfo> ProbeAsync(int httpPort, TimeSpan timeout, CancellationToken ct = default)
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         var deadline = DateTime.UtcNow + timeout;
@@ -167,7 +191,7 @@ public sealed class TunnelJoin : IDisposable
             ct.ThrowIfCancellationRequested();
             try
             {
-                var json = await http.GetStringAsync($"http://127.0.0.1:{_httpPort}/INFO", ct);
+                var json = await http.GetStringAsync($"http://127.0.0.1:{httpPort}/INFO", ct);
                 using var doc = JsonDocument.Parse(json);
                 var r = doc.RootElement;
                 return new ServerInfo(
@@ -196,7 +220,7 @@ public sealed class TunnelJoin : IDisposable
         foreach (var t in _threads) t.Join(2000);
         foreach (var p in _pipes.Keys) p.Stop();
         Thread.Sleep(300); // let UDP threads leave poll before their sockets close
-        foreach (var s in _udp.Values) s.Dispose();
+        foreach (var f in _udp.Values) f.Zt.Dispose();
         _udp.Clear();
     }
 }

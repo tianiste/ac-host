@@ -5,10 +5,9 @@ using AcHost.Tunnel;
 
 namespace AcHost;
 
-/// <summary>Friends: presence, invites and "played with" over the built-in tunnel (see Tunnel/FriendLink.cs).</summary>
+/// <summary>Friends: presence, invites and "played with" over the built-in tunnel (see Tunnel/TunnelProcess.cs).</summary>
 public partial class MainWindow
 {
-    private FriendLink? _friendLink;
     private string _myName = "Player";
     private volatile HostingInfo? _myHosting;
     private readonly Dictionary<ulong, string> _playedWith = new();
@@ -20,26 +19,25 @@ public partial class MainWindow
     {
         _myName = await Task.Run(PlayerName.Read);
         UpdateMyName();
+        // Remembered by the tunnel and sent once it is up, also after a restart.
+        _tunnel.SetSelf(_myName, _myHosting);
+        foreach (var f in _saved.Friends)
+            if (ZtService.TryParseCode(f.Code, out var id)) _tunnel.SetFriend(id, f.Name);
         try
         {
-            await ZtService.EnsureStartedAsync(new Progress<string>(_ => { }));
-            var link = new FriendLink(() => _myName, () => _myHosting);
-            link.Log += s => Dispatcher.BeginInvoke(() => AppendLog(s));
-            link.PresenceChanged += (id, p) => Dispatcher.BeginInvoke(() => OnPresence(id, p));
-            link.PlayedWith += (id, name) => Dispatcher.BeginInvoke(() => OnPlayedWith(id, name));
-            link.InviteReceived += (id, name, host) => Dispatcher.BeginInvoke(() => OnInvite(id, name, host));
-            link.Start();
-            _friendLink = link;
-            foreach (var f in _saved.Friends)
-                if (ZtService.TryParseCode(f.Code, out var id)) link.SetFriend(id, f.Name);
-            FriendsStatusText.Visibility = Visibility.Collapsed;
+            await _tunnel.StartAsync(); // its Started event shows whether friends work
         }
         catch (Exception ex)
         {
-            FriendsStatusText.Text = "Friends are unavailable because the built-in tunnel could not start: " + ex.Message;
-            FriendsStatusText.Visibility = Visibility.Visible;
+            ShowFriendsProblem("the built-in tunnel could not start: " + ex.Message);
         }
         RefreshFriends();
+    }
+
+    private void ShowFriendsProblem(string? reason)
+    {
+        FriendsStatusText.Text = reason is null ? "" : "Friends are unavailable: " + reason;
+        FriendsStatusText.Visibility = reason is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateMyName() =>
@@ -101,7 +99,7 @@ public partial class MainWindow
         foreach (var f in _saved.Friends)
         {
             if (!ZtService.TryParseCode(f.Code, out var id)) continue;
-            var p = _friendLink?.Get(id);
+            var p = _tunnel.GetPresence(id);
             if (p is { Online: true }) online++;
             var (status, dot) = p switch
             {
@@ -149,7 +147,7 @@ public partial class MainWindow
         {
             _saved.Friends.Add(new FriendRecord { Code = ZtService.FormatCode(id), Name = name });
             SettingsStore.Save(_saved);
-            _friendLink?.SetFriend(id, name);
+            _tunnel.SetFriend(id, name);
             AppendLog($"Added {name} as a friend. They show as online once they add you too.");
         }
         _playedWith.Remove(id);
@@ -163,16 +161,16 @@ public partial class MainWindow
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         _saved.Friends.RemoveAll(f => f.Code == v.Code);
         SettingsStore.Save(_saved);
-        _friendLink?.RemoveFriend(v.Id);
+        _tunnel.RemoveFriend(v.Id);
         RefreshFriends();
     }
 
     private async void InviteFriend_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is not FriendView v || _friendLink is null) return;
+        if ((sender as FrameworkElement)?.Tag is not FriendView v) return;
         if (sender is UIElement button) button.IsEnabled = false;
         AppendLog($"Inviting {v.Name}...");
-        var ok = await _friendLink.InviteAsync(v.Id);
+        var ok = await _tunnel.InviteAsync(v.Id);
         AppendLog(ok ? $"{v.Name} got your invite." : $"{v.Name} didn't answer. They may have just gone offline.");
         if (sender is UIElement b) b.IsEnabled = true;
     }
@@ -198,11 +196,11 @@ public partial class MainWindow
     /// <summary>Called when hosting starts or stops: tell friends and update the Invite buttons.</summary>
     private void HostingChanged()
     {
-        _myHosting = _hosting && _tunnelHost is not null
+        _myHosting = _hosting && _tunnel.IsHosting
             ? new HostingInfo(ServerNameBox.Text.Trim() is { Length: > 0 } n ? n : "AC Host server",
                 TrackCombo.SelectedItem is TrackInfo t ? t.Name : "")
             : null;
-        _friendLink?.Announce();
+        _tunnel.SetSelf(_myName, _myHosting);
         RefreshFriends();
     }
 

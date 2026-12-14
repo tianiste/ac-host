@@ -4,6 +4,45 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-14: Tunnel crash fixed, tunnel in its own process
+
+- **Context:** AC Host 0.7.0 crashed (access violation in libzt.dll) a minute after a friend joined
+  with the code, and the server went down with it. So game traffic was affected too, not only the
+  bulk downloads of 0.5.0.
+- **Cause:** A bug in libzt 1.8.4, found in the disassembly after the crash dumps of 2026-12-09 and
+  2026-12-14 all showed the same fault (`libzt.dll+0x1a094`, on ZeroTier's receive thread). libzt
+  gives its IPv4 interface lwIP's `tcpip_input`, which takes lwIP's core lock for each packet, but its
+  IPv6 interface plain `ethernet_input`, which doesn't. Ad-hoc networks are IPv6 only, so every packet
+  we received raced with our own socket calls. The dumps show the list of threads waiting in `poll`
+  being followed into freed stack memory; other crashes were in TCP's send and close. This is also
+  what broke the bulk downloads of 0.5.0.
+- **Fix:** `Tunnel/ZtLockFix.cs` points the IPv6 interface at `tcpip_input` once it exists. It uses
+  fixed offsets into the pinned DLL, checks the DLL's timestamp and size first, and refuses to start
+  the tunnel if they differ. **Updating ZeroTier.Sockets means finding the offsets again.**
+- **Also:** libzt now runs in a second AcHost.exe (`--tunnel`), as a fault in it ends the process.
+  `TunnelProcess` (app) and `TunnelWorker` (tunnel) exchange JSON lines over stdin and stdout. If the
+  tunnel dies, the server keeps running, and the tunnel is started again with the same join code,
+  hosting, join and friends.
+- **Tried and dropped:** Only avoiding `poll`. The tunnel still crashed (in TCP send and close) about
+  once a minute, and Windows stretched the 1 ms sleeps it needs, which raised latency to 31 ms.
+- **Found in review and fixed too:** the join side opened a new tunnel socket for every lobby ping
+  (one per 2 s) and never closed it. libzt allows about 1000, so a friend would have lost the tunnel
+  after about 35 minutes. Unused ones are now closed after 2 minutes.
+- **Agreed by the owner:** fix the cause and move the tunnel to its own process.
+- **Verified on one PC,** two nodes:
+  - 0.7.0 under load (UDP, TCP and HTTP at once): the host crashed within seconds.
+  - Fixed, 10 minutes with 16 UDP flows plus TCP and HTTP: no crash, no TCP or HTTP error,
+    307,248 of 309,096 UDP packets echoed (losses in the first 10 s), 0.2 to 0.7 ms RTT median, then
+    100 MB echoed intact over one TCP connection.
+  - Two real app windows with a real AssettoServer (other ports, router step left out): host, join by
+    code, add friend, invite, disconnect, connect again, stop and start, close.
+  - 1500 lobby pings from new ports: all answered, sockets stay bounded.
+  - Either tunnel process killed while joined: the server kept running, and the join side reached it
+    again after 9 to 14 s with the same code.
+- **Known:** the first packet of each new sender takes about 250 ms longer, in 0.7.0 too. The ping on
+  the Join screen therefore times the second packet.
+- **Not verified yet:** a real game with a friend on another network.
+
 ## 2026-12-11: Driver list from the server's entry list endpoint
 
 - **Context:** The host wants to see who is on the server and in which car.
@@ -36,7 +75,8 @@ Newest first.
   bulk TCP. Reproduced with two tunnel nodes on one PC: the receiver stops at about 80 to 250 KB
   while the sender has more queued, then the process crashes in `zts_bsd_send` or `zts_bsd_close`.
   Same with blocking sends, paced sends, a warmed-up direct path, and small `Range` pieces over
-  fresh connections. Game traffic (UDP, small TCP) was never affected.
+  fresh connections. Game traffic (UDP, small TCP) looked unaffected, which turned out to be
+  wrong (see 2026-12-14).
 - **Also fixed:** libzt on Windows reports a full send buffer as errno 140 (MSVC's EWOULDBLOCK),
   not 11; `ZtSocket` treated it as a dead connection. The file server now answers `bytes=N-M`
   ranges too.

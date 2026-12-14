@@ -89,8 +89,8 @@ work for everyone, also friends who join with the internet link. Friends can dra
 Content Manager's window too, to install everything in one go.
 
 > Sharing a mod straight from your PC (version 0.5.0) is switched off since 0.5.1: the tunnel
-> library crashed AC Host during downloads. It will come back once files go over the tunnel another
-> way. Until then, upload the mod's zip somewhere and paste the link.
+> library crashed AC Host during downloads. The cause is fixed since 0.7.1, but downloads have not
+> been tested again yet. Until then, upload the mod's zip somewhere and paste the link.
 
 When a friend opens your server in Content Manager and misses one of these, Content Manager shows
 **Install** and does the rest. Kunos cars and tracks are never shared: friends get those from Steam.
@@ -219,6 +219,8 @@ your friends in.
 - The tunnel has not been tested across many different networks yet.
 - Invites only reach friends who have AC Host open (window or tray); they are not saved for later.
 - Your friends list lives on your PC. A new PC starts with an empty list and a new join code.
+- The tunnel runs as a second AcHost.exe, so a crash in it doesn't stop the server. It starts again
+  by itself, but friends who joined with the code have to join again.
 - If AC Host crashes, the server stops with it, but on routers that only allow permanent UPnP
   mappings the ports stay open until AC Host is started again.
 

@@ -7,13 +7,15 @@ limitation when it is found; remove it when it is fixed.
 |------------|---------------------|------------------|-------|
 | Built-in tunnel not yet tested between two different networks | Unproven with real routers, CGNAT and strict NATs. Same-PC tests pass. | Needs a test with a friend | 2026-12-08 |
 | The tunnel can start on ZeroTier's relay | The first ~15 s of a connection may run at relay latency (~30+ ms extra) until a direct path is found. If none is found, it stays relayed. | How ZeroTier finds paths | 2026-12-08 |
+| The tunnel crash fix of 0.7.1 is only tested on one PC | If the tunnel still dies in a real game, the server keeps running and friends on the code have to join again (after about 15 s). | Needs a game with a friend on another network | 2026-12-14 |
+| ZeroTier.Sockets can't simply be updated | The tunnel refuses to start with another libzt.dll | `ZtLockFix` patches a libzt bug at fixed offsets | 2026-12-14 |
 | A joining PC can't host or run its own AC server at the same time | Join needs local ports 9600 and 8081 | The tunnel mirrors the host's ports on 127.0.0.1 | 2026-12-08 |
 | Invites only reach friends who have AC Host open (window or tray) | An invite to an offline friend is not delivered later | Peer-to-peer by choice: no invite server | 2026-12-08 |
 | Friends must add each other once, after playing together | No way to add someone you haven't played with | Owner chose "add after joining" over friend codes | 2026-12-08 |
 | Friends list lives on one PC | A new PC or reinstall starts with an empty list and a new join code | No accounts; identity is the tunnel node in `%LOCALAPPDATA%\AcHost` | 2026-12-08 |
 | Host ports are fixed at 9600/8081 | Joiners assume these ports | No port settings in the UI yet | 2026-12-08 |
 | The join code does not carry the password | Friends who join with the code type the password on the Join screen (it is in the "Copy invite" text) | The code is the tunnel node id only | 2026-12-08 |
-| Mods can't be shared straight from the host's PC | The host has to upload each mod and paste a download link in **Share mods** | libzt's TCP stalls after a few hundred KB and then crashes AC Host. Needs file transfer over the tunnel's UDP. | 2026-12-10 |
+| Mods can't be shared straight from the host's PC | The host has to upload each mod and paste a download link in **Share mods** | Switched off when libzt's TCP crashed AC Host. The cause is fixed in 0.7.1, so it can come back after a test with a real mod. | 2026-12-10 |
 | A mod pack's link is given for each mod in it | A friend missing several mods may download the whole pack more than once if Content Manager installs them one by one. Dragging the pack onto Content Manager installs everything at once. | content.json has one link per car and for the track, no pack entry. Not tested with Content Manager yet. | 2026-12-10 |
 | Kunos content is recognised by id | A mod that uses a `ks_` id, or a launch car's id, can't be shared | No reliable marker in the files; Kunos ui files have no author | 2026-12-09 |
 | No public IP shown when UPnP fails | People who forward ports by hand must look up their IP themselves | Would need an external IP lookup service | 2026-12-08 |

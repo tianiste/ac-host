@@ -11,7 +11,8 @@ namespace AcHost.Tunnel;
 ///
 /// libzt is built without LWIP_NETCONN_FULLDUPLEX, so one socket must not have two calls in
 /// flight from different threads. Every call that reaches the stack goes through <see cref="_gate"/>;
-/// waiting for data uses poll, which is safe alongside, and reads are non-blocking.
+/// waiting for data uses poll, which is safe alongside, and reads are non-blocking. Poll is only
+/// safe because of <see cref="ZtLockFix"/>.
 /// </summary>
 public sealed class ZtSocket : IDisposable
 {

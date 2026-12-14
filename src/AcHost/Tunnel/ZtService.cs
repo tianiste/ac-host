@@ -66,18 +66,19 @@ public static class ZtService
             ct.ThrowIfCancellationRequested();
             if (DateTime.UtcNow > deadline)
                 throw new IOException("Could not reach the ZeroTier network. Check your internet connection.");
-            Thread.Sleep(100);
+            ZtLockFix.Apply();
+            Thread.Sleep(5);
         }
 
         _node.Join(NetworkId);
         // Ad-hoc networks have no routes, so the wrapper's IsNetworkTransportReady never turns true:
         // wait for our address instead.
-        while (_node.GetNetworkAddresses(NetworkId).Count == 0)
+        while (!ZtLockFix.Apply() || _node.GetNetworkAddresses(NetworkId).Count == 0)
         {
             ct.ThrowIfCancellationRequested();
             if (DateTime.UtcNow > deadline)
                 throw new IOException("Joined ZeroTier but got no tunnel address.");
-            Thread.Sleep(100);
+            Thread.Sleep(5);
         }
         log.Report($"Tunnel ready. This PC's join code is {FormatCode(NodeId)}.");
     }
