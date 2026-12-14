@@ -80,15 +80,17 @@ public sealed class TunnelHost : IDisposable
                 continue;
             }
 
-            var pipe = TcpPipe.Start(zt, os, OnPipeClosed);
+            // Counted before it starts: it can close right away, and must be taken off again then.
+            var pipe = new TcpPipe(zt, os, OnPipeClosed);
             _allPipes[pipe] = 0;
             if (isGame && remote is not null)
             {
                 var wasNew = !_gamePipes.Values.Contains(remote.Address);
                 _gamePipes[pipe] = remote.Address;
                 if (wasNew) Log?.Invoke($"Friend {ShortId(remote.Address)} connected through the tunnel.");
-                FriendsChanged?.Invoke(FriendCount);
+                ReportFriends();
             }
+            pipe.Start();
         }
     }
 
@@ -98,8 +100,14 @@ public sealed class TunnelHost : IDisposable
         if (_gamePipes.TryRemove(pipe, out var addr))
         {
             if (!_gamePipes.Values.Contains(addr)) Log?.Invoke($"Friend {ShortId(addr)} disconnected.");
-            FriendsChanged?.Invoke(FriendCount);
+            ReportFriends();
         }
+    }
+
+    /// <summary>Counts and reports in one step, so two pipes closing together can't report out of order.</summary>
+    private void ReportFriends()
+    {
+        lock (_gamePipes) FriendsChanged?.Invoke(FriendCount);
     }
 
     public int FriendCount => _gamePipes.Values.Distinct().Count();

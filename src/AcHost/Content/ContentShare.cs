@@ -29,9 +29,9 @@ public static class ContentShare
     public const string Cars = "cars", Tracks = "tracks";
 
     /// <summary>
-    /// Serving mods from this PC through the tunnel. Off since 0.5.1: libzt's TCP stalls after a few
-    /// hundred KB and then crashes the process, so only download links are offered until file
-    /// transfer runs over the tunnel's UDP. See docs/decisions.md (2026-12-10).
+    /// Serving mods from this PC through the tunnel. Off since 0.5.1, because libzt crashed during
+    /// downloads. The cause is fixed since 0.7.1 (docs/decisions.md, 2026-12-14), but a download with
+    /// Content Manager has not been tested again yet, so only download links are offered.
     /// </summary>
     public static readonly bool PcSharingAvailable = false;
 

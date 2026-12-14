@@ -40,8 +40,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(700) };
     // Until these are true, the fields don't show the saved values yet and must not overwrite them.
     private bool _settingsShown, _contentShown, _carsChanged;
-    private TunnelHost? _tunnelHost;
-    private TunnelJoin? _tunnelJoin;
+    private readonly TunnelProcess _tunnel = new();
     private ContentServer? _contentServer;
     private int _joinTicks;
     private string? _joinPasswordCode; // join code the typed password belongs to
@@ -61,6 +60,16 @@ public partial class MainWindow : Window
         _server.Output += line => Dispatcher.BeginInvoke(() => AppendLog(line, fromServer: true));
         _server.Exited += code => Dispatcher.BeginInvoke(() => OnServerExited(code));
         _ports.Log += line => Dispatcher.BeginInvoke(() => AppendLog(line));
+        _tunnel.Log += line => Dispatcher.BeginInvoke(() => AppendLog(line));
+        _tunnel.FriendsChanged += _ => Dispatcher.BeginInvoke(RefreshRunning); // also when the tunnel dies
+        _tunnel.Started += () => Dispatcher.BeginInvoke(() =>
+        {
+            ShowFriendsProblem(_tunnel.FriendsProblem);
+            RefreshRunning();
+        });
+        _tunnel.PresenceChanged += (id, p) => Dispatcher.BeginInvoke(() => OnPresence(id, p));
+        _tunnel.PlayedWith += (id, name) => Dispatcher.BeginInvoke(() => OnPlayedWith(id, name));
+        _tunnel.InviteReceived += (id, name, host) => Dispatcher.BeginInvoke(() => OnInvite(id, name, host));
         _joinTimer.Tick += async (_, _) => await JoinTickAsync();
         _saveTimer.Tick += (_, _) => SaveSetup();
         // Windows is shutting down or logging off: close without asking anything.
@@ -126,26 +135,22 @@ public partial class MainWindow : Window
         // Off the UI thread so awaits inside cannot deadlock on this blocked thread.
         try
         {
-            Task.Run(async () =>
-            {
-                _friendLink?.Dispose(); // tells friends we went offline
-                _tunnelHost?.Dispose();
-                _contentServer?.Dispose();
-                _tunnelJoin?.Dispose();
-                await _ports.UnmapAsync();
-            }).Wait(TimeSpan.FromSeconds(5));
+            // At the same time, so a slow tunnel can't use up the time for closing the router ports.
+            Task.WaitAll([
+                Task.Run(() => { _tunnel.Dispose(); _contentServer?.Dispose(); }), // tells friends we went offline
+                Task.Run(_ports.UnmapAsync),
+            ], TimeSpan.FromSeconds(5));
         }
         catch (Exception) { }
         _ports.Dispose();
         _tray?.Dispose();
-        ZtService.Shutdown();
     }
 
     /// <returns>False when the user wants to keep the server they are hosting.</returns>
     private bool ConfirmClose()
     {
         if (_sessionEnding || !(_hosting || _starting)) return true;
-        var friends = _tunnelHost?.FriendCount ?? 0;
+        var friends = _tunnel.FriendCount;
         var text = _starting ? "Your server is still starting." : "Your server is running.";
         if (friends > 0) text += $" {friends} friend{(friends == 1 ? " is" : "s are")} connected and will be disconnected.";
         text += "\n\nClose AC Host and stop the server?";
@@ -169,11 +174,10 @@ public partial class MainWindow : Window
         try { _server.Stop(); } catch (Exception) { }
         try
         {
-            Task.Run(async () =>
-            {
-                try { _friendLink?.Dispose(); } catch (Exception) { } // tells friends we went offline
-                await _ports.UnmapAsync();
-            }).Wait(TimeSpan.FromSeconds(4));
+            Task.WaitAll([
+                Task.Run(_tunnel.Dispose), // tells friends we went offline
+                Task.Run(_ports.UnmapAsync),
+            ], TimeSpan.FromSeconds(4));
         }
         catch (Exception) { }
     }
@@ -552,8 +556,10 @@ public partial class MainWindow : Window
                 LogBadge.Foreground = (Brush)FindResource("Secondary");
                 break;
             case HostState.Running:
-                var friends = _tunnelHost?.FriendCount ?? 0;
-                SetStatus("Secondary", "SERVER RUNNING", "ONLINE", "Secondary", detail ?? (friends > 0
+                var friends = _tunnel.FriendCount;
+                SetStatus("Secondary", "SERVER RUNNING", "ONLINE", "Secondary", detail ?? (_tunnel.IsHosting && !_tunnel.IsReady
+                    ? "The join code isn't working right now. Starting the built-in tunnel again..."
+                    : friends > 0
                     ? $"{friends} friend{(friends == 1 ? "" : "s")} connected through the tunnel."
                     : "Share your join code or a link below."));
                 SetMainButton(true, "", "Stop");
@@ -567,6 +573,11 @@ public partial class MainWindow : Window
         if (state == HostState.Starting && _cancel is not null) ShowCancelButton();
         ShareStartButton.IsEnabled = state == HostState.Offline;
         CheckSetup();
+    }
+
+    private void RefreshRunning()
+    {
+        if (_hosting && !_busy && _mode == Mode.Host) SetHostState(HostState.Running);
     }
 
     private void SetJoinState(JoinState state, string? detail = null)
@@ -670,7 +681,7 @@ public partial class MainWindow : Window
             SetHostState(HostState.Starting, "Opening router ports (UPnP) and the built-in tunnel...");
             // Off the UI thread, so closing the window can wait for it and then remove the ports.
             mapTask = Task.Run(() => _ports.MapAsync(host.TcpUdpPort, host.HttpPort, TimeSpan.FromSeconds(6)));
-            tunnelTask = _saved.TunnelEnabled ? StartTunnelHostAsync(host, log, ct) : Task.FromResult<string?>(null);
+            tunnelTask = _saved.TunnelEnabled ? StartTunnelHostAsync(host, ct) : Task.FromResult<string?>(null);
             await Task.WhenAll(mapTask, tunnelTask).WaitAsync(ct);
             // Cancel may have been pressed just as both finished. Nothing awaits between here and
             // Running, so after this check it can't be pressed any more.
@@ -736,20 +747,13 @@ public partial class MainWindow : Window
     }
 
     /// <returns>null when the tunnel is up, otherwise the reason it isn't.</returns>
-    private async Task<string?> StartTunnelHostAsync(HostSettings host, IProgress<string> log, CancellationToken ct)
+    private async Task<string?> StartTunnelHostAsync(HostSettings host, CancellationToken ct)
     {
         try
         {
-            await ZtService.EnsureStartedAsync(log, ct);
+            await _tunnel.StartAsync(ct);
             ct.ThrowIfCancellationRequested();
-            var tunnel = new TunnelHost(host.HttpPort, host.TcpUdpPort, _contentServer is null ? 0 : host.ContentPort);
-            tunnel.Log += s => Dispatcher.BeginInvoke(() => AppendLog(s));
-            tunnel.FriendsChanged += _ => Dispatcher.BeginInvoke(() =>
-            {
-                if (_hosting && !_busy && _mode == Mode.Host) SetHostState(HostState.Running);
-            });
-            tunnel.Start();
-            _tunnelHost = tunnel;
+            await _tunnel.StartHostAsync(host.HttpPort, host.TcpUdpPort, _contentServer is null ? 0 : host.ContentPort);
             return null;
         }
         catch (Exception ex) when (ct.IsCancellationRequested)
@@ -765,9 +769,7 @@ public partial class MainWindow : Window
 
     private async Task StopTunnelHostAsync()
     {
-        var t = _tunnelHost;
-        _tunnelHost = null;
-        if (t is not null) await Task.Run(t.Dispose);
+        await _tunnel.StopHostAsync();
         _contentServer?.Dispose();
         _contentServer = null;
     }
@@ -836,9 +838,9 @@ public partial class MainWindow : Window
         var port = host.HttpPort;
         var pw = host.Password.Length > 0 ? $" Password: {host.Password}" : "";
 
-        if (_tunnelHost is not null)
+        if (_tunnel.IsHosting)
         {
-            var code = ZtService.FormatCode(ZtService.NodeId);
+            var code = ZtService.FormatCode(_tunnel.NodeId);
             _share.Add(new CodeEntry(code,
                 $"Join my Assetto Corsa server: open AC Host, choose JOIN and paste the code {code}.{pw}",
                 "Friends open AC Host, choose JOIN and paste this code. Works even when your ports are closed."));
@@ -862,7 +864,7 @@ public partial class MainWindow : Window
         foreach (var lan in locals.Where(a => a.Kind == AddressKind.Lan))
             _otherShare.Add(Address(lan.Label, lan.Ip, port, host.Password, "Only for people on your own Wi-Fi or LAN."));
         // Without a join code these are the only way in, so don't hide them.
-        ShowOtherWays(_tunnelHost is null);
+        ShowOtherWays(!_tunnel.IsHosting);
 
         PasswordNote.Visibility = host.Password.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         PasswordNote.Text = $"Password: {host.Password}. It's already in the links and the invite text; friends who type the address by hand need it.";
@@ -899,24 +901,20 @@ public partial class MainWindow : Window
         using var cancel = BeginCancellable();
         var ct = cancel.Token;
         JoinCodeBox.IsEnabled = false;
-        var log = new Progress<string>(s => AppendLog(s));
         try
         {
             SetJoinState(JoinState.Connecting, "Starting the built-in tunnel...");
-            await ZtService.EnsureStartedAsync(log, ct);
+            await _tunnel.StartAsync(ct);
             ct.ThrowIfCancellationRequested();
-            if (hostId == ZtService.NodeId)
+            if (hostId == _tunnel.NodeId)
                 throw new InvalidOperationException("That's this PC's own join code. Use Join myself in Host mode instead.");
 
             var defaults = new HostSettings();
-            var join = new TunnelJoin(hostId, defaults.HttpPort, defaults.TcpUdpPort, defaults.ContentPort);
-            join.Log += s => Dispatcher.BeginInvoke(() => AppendLog(s));
-            join.Start();
-            _tunnelJoin = join;
+            await _tunnel.StartJoinAsync(hostId, defaults.HttpPort, defaults.TcpUdpPort, defaults.ContentPort);
 
             SetJoinState(JoinState.Connecting, $"Looking for {ZtService.FormatCode(hostId)}. This can take up to a minute the first time...");
             AppendLog($"Connecting to {ZtService.FormatCode(hostId)} through the tunnel...");
-            var info = await join.ProbeAsync(TimeSpan.FromSeconds(75), ct);
+            var info = await TunnelJoin.ProbeAsync(defaults.HttpPort, TimeSpan.FromSeconds(75), ct);
             ct.ThrowIfCancellationRequested(); // Cancel pressed just as the host answered
             _cancel = null;
             ShowServerInfo(info);
@@ -926,11 +924,11 @@ public partial class MainWindow : Window
             _joinTicks = 0;
             _joinTimer.Start();
             // Let the host know who joined, so both can add each other as friends.
-            if (_friendLink is { } link) _ = link.SayHiAsync(hostId);
+            _tunnel.SayHi(hostId);
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
-            await DisposeJoinAsync();
+            await _tunnel.StopJoinAsync();
             AppendLog("Connecting cancelled.");
             SetJoinState(JoinState.Idle);
         }
@@ -939,7 +937,7 @@ public partial class MainWindow : Window
             _cancel = null;
             AppendLog("Could not connect: " + ex.Message);
             OpenLogOnFailure();
-            await DisposeJoinAsync();
+            await _tunnel.StopJoinAsync();
             SetJoinState(JoinState.Idle, ex.Message);
         }
         finally
@@ -954,19 +952,12 @@ public partial class MainWindow : Window
     {
         SetBusy(true);
         _joinTimer.Stop();
-        await DisposeJoinAsync();
+        await _tunnel.StopJoinAsync();
         _joined = false;
         AppendLog("Disconnected.");
         JoinCodeBox.IsEnabled = true;
         SetBusy(false);
         SetJoinState(JoinState.Idle);
-    }
-
-    private async Task DisposeJoinAsync()
-    {
-        var j = _tunnelJoin;
-        _tunnelJoin = null;
-        if (j is not null) await Task.Run(j.Dispose);
     }
 
     private void ShowServerInfo(ServerInfo info)
@@ -986,10 +977,9 @@ public partial class MainWindow : Window
     /// <summary>Every 2 s: lobby ping through the tunnel; every 10 s: refresh player count.</summary>
     private async Task JoinTickAsync()
     {
-        var join = _tunnelJoin;
-        if (join is null || !_joined) return;
-        var gamePort = new HostSettings().TcpUdpPort;
-        var ms = await Task.Run(() => LobbyPing(gamePort));
+        if (!_joined) return;
+        var defaults = new HostSettings();
+        var ms = await Task.Run(() => LobbyPing(defaults.TcpUdpPort));
         ServerPingText.Text = ms is { } v ? $"PING {v:F0} MS" : "PING —";
 
         if (++_joinTicks % 5 == 0)
@@ -997,7 +987,7 @@ public partial class MainWindow : Window
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-                ShowServerInfo(await join.ProbeAsync(TimeSpan.FromSeconds(6), cts.Token));
+                ShowServerInfo(await TunnelJoin.ProbeAsync(defaults.HttpPort, TimeSpan.FromSeconds(6), cts.Token));
             }
             catch (Exception) { ServerPlayersText.Text = "NO ANSWER"; }
         }
@@ -1010,11 +1000,18 @@ public partial class MainWindow : Window
         {
             using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
             udp.Client.ReceiveTimeout = 1500;
-            var sw = Stopwatch.StartNew();
-            udp.Send(new byte[] { 0xC8 }, 1, new IPEndPoint(IPAddress.Loopback, port));
-            IPEndPoint? from = null;
-            var reply = udp.Receive(ref from);
-            return reply.Length > 0 && reply[0] == 0xC8 ? sw.Elapsed.TotalMilliseconds : null;
+            // The tunnel takes about 250 ms extra for the first packet of each new sender, which
+            // says nothing about the connection while driving. So only the second one counts.
+            double? ms = null;
+            for (var i = 0; i < 2; i++)
+            {
+                var sw = Stopwatch.StartNew();
+                udp.Send(new byte[] { 0xC8 }, 1, new IPEndPoint(IPAddress.Loopback, port));
+                IPEndPoint? from = null;
+                var reply = udp.Receive(ref from);
+                ms = reply.Length > 0 && reply[0] == 0xC8 ? sw.Elapsed.TotalMilliseconds : null;
+            }
+            return ms;
         }
         catch (Exception) { return null; }
     }

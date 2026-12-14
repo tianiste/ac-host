@@ -10,23 +10,23 @@ public sealed class TcpPipe
     private volatile bool _stop;
     private int _alive = 2;
 
-    public event Action<TcpPipe>? Closed;
+    private readonly Action<TcpPipe> _onClosed;
 
-    private TcpPipe(ZtSocket zt, Socket os)
+    /// <param name="onClosed">Called once, from a pipe thread, after both directions ended.</param>
+    public TcpPipe(ZtSocket zt, Socket os, Action<TcpPipe> onClosed)
     {
         _zt = zt;
         _os = os;
+        _onClosed = onClosed;
     }
 
-    public static TcpPipe Start(ZtSocket zt, Socket os, Action<TcpPipe>? onClosed = null)
+    /// <summary>Keep track of the pipe before calling this: it can close right away.</summary>
+    public void Start()
     {
-        var pipe = new TcpPipe(zt, os);
-        if (onClosed is not null) pipe.Closed += onClosed;
-        os.NoDelay = true;
-        zt.SetNoDelay();
-        new Thread(pipe.ZtToOs) { IsBackground = true, Name = "zt->os" }.Start();
-        new Thread(pipe.OsToZt) { IsBackground = true, Name = "os->zt" }.Start();
-        return pipe;
+        _os.NoDelay = true;
+        _zt.SetNoDelay();
+        new Thread(ZtToOs) { IsBackground = true, Name = "zt->os" }.Start();
+        new Thread(OsToZt) { IsBackground = true, Name = "os->zt" }.Start();
     }
 
     public void Stop()
@@ -76,6 +76,6 @@ public sealed class TcpPipe
         Stop();
         if (Interlocked.Decrement(ref _alive) != 0) return;
         _zt.Dispose();
-        Closed?.Invoke(this);
+        _onClosed(this);
     }
 }
