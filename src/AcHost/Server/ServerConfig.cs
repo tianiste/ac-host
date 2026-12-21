@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using AcHost.Content;
 
 namespace AcHost.Server;
@@ -18,7 +19,7 @@ public sealed class HostSettings
 }
 
 /// <summary>Writes server_cfg.ini and entry_list.ini in the format of the stock acServer cfg files.</summary>
-public static class ConfigWriter
+public static partial class ConfigWriter
 {
     public static void Write(string cfgDir, HostSettings s, TrackInfo track, IReadOnlyList<CarInfo> cars)
     {
@@ -32,6 +33,37 @@ public static class ConfigWriter
         File.WriteAllText(Path.Combine(cfgDir, "server_cfg.ini"), ServerCfg(s, track, cars, slots), utf8);
         File.WriteAllText(Path.Combine(cfgDir, "entry_list.ini"), EntryList(cars, slots), utf8);
     }
+
+    /// <summary>
+    /// Sets whether AssettoServer accepts cars without data.acd. Changes only that line of extra_cfg.yml,
+    /// which AssettoServer creates on its first run and the user may have edited.
+    /// </summary>
+    public static void AllowMissingCarData(string cfgDir, bool allow)
+    {
+        var path = Path.Combine(cfgDir, "extra_cfg.yml");
+        var value = allow ? "true" : "false";
+        var text = File.Exists(path) ? File.ReadAllText(path) : "";
+        string updated;
+        if (MissingCarChecksums().IsMatch(text))
+            updated = MissingCarChecksums().Replace(text, "${1}" + value, 1);
+        else if (!allow)
+            return; // off is the default
+        else if (IgnoreErrorsSection().IsMatch(text))
+            updated = IgnoreErrorsSection().Replace(text, "$0\n  MissingCarChecksums: true", 1);
+        else if (text.Contains("IgnoreConfigurationErrors:"))
+            throw new InvalidOperationException(
+                $"Could not allow cars without data.acd: set MissingCarChecksums to true in {path} yourself, or remove those cars.");
+        else // AssettoServer uses its defaults for everything that isn't in the file
+            updated = text + (text.Length == 0 || text.EndsWith('\n') ? "" : "\n")
+                + "IgnoreConfigurationErrors:\n  MissingCarChecksums: true\n";
+        if (updated != text) File.WriteAllText(path, updated, new UTF8Encoding(false));
+    }
+
+    [GeneratedRegex(@"^([ \t]+MissingCarChecksums:[ \t]*)[^\s#]+", RegexOptions.Multiline)]
+    private static partial Regex MissingCarChecksums();
+
+    [GeneratedRegex(@"^IgnoreConfigurationErrors:[ \t]*(?=\r?$)", RegexOptions.Multiline)]
+    private static partial Regex IgnoreErrorsSection();
 
     private static string ServerCfg(HostSettings s, TrackInfo track, IReadOnlyList<CarInfo> cars, int slots) => $"""
         [SERVER]
