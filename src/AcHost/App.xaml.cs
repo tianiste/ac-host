@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Windows;
@@ -102,7 +103,13 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _mutex?.Dispose();
+        var restart = _window?.InstallUpdate() == true;
+        _mutex?.Dispose(); // before the restart, or the new one would think AC Host is still running
+        if (restart && Environment.ProcessPath is { } exe)
+        {
+            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })?.Dispose(); }
+            catch (Exception ex) { WriteCrashLog(ex, fatal: false); }
+        }
         base.OnExit(e);
     }
 }
