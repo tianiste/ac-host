@@ -29,7 +29,7 @@ the features you use:
 | When | Connects to | What is sent |
 |------|-------------|--------------|
 | First **Start** | GitHub (`github.com`) | A download request for the [AssettoServer](https://github.com/compujuckel/AssettoServer) release it runs |
-| At launch and every 6 hours, unless **Update AC Host automatically** is off | GitHub (`api.github.com`, `github.com`) | A request for the latest AC Host release, with your AC Host version, and its download if it is newer |
+| At launch and every 6 hours, unless **Update AC Host automatically** is off, and when you press **Check for updates** | GitHub (`api.github.com`, `github.com`) | A request for the latest AC Host release, with your AC Host version, and its download if it is newer |
 | While AC Host is open | ZeroTier's public root servers, and the PCs of people you play with | The built-in tunnel's node ID (your join code) and your IP address, as needed to connect peers. See [ZeroTier](https://www.zerotier.com). |
 | Friends | Friends in your list, and people whose server you join or who join yours | Your Assetto Corsa online name, and while you host: your server name and track |
 | **Start** (hosting) | Your own router (UPnP) | A request to open ports 9600 and 8081 to this PC, removed again on **Stop** |

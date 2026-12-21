@@ -35,7 +35,8 @@ public sealed class Updater
     public bool IsReady => _staged is not null;
 
     /// <summary>Looks for a newer release and downloads it. Throws if GitHub can't be reached or the download is damaged.</summary>
-    public async Task CheckAsync(IProgress<string> log, CancellationToken ct = default)
+    /// <param name="progress">How much of the download is done, 0 to 1.</param>
+    public async Task CheckAsync(IProgress<string> log, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         using var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("AcHost", Current.ToString()));
@@ -50,10 +51,12 @@ public sealed class Updater
             .FirstOrDefault(a => a.GetProperty("name").GetString() == AssetName);
         if (asset.ValueKind == JsonValueKind.Undefined) return; // a release without the exe
 
-        if (!CanReplaceExe())
+        if (!IsSupported || !CanReplaceExe())
         {
             if (version != Available)
-                log.Report($"AC Host {version} is available, but the folder of AcHost.exe is read-only. Download it by hand.");
+                log.Report($"AC Host {version} is available, but " + (IsSupported
+                    ? "the folder of AcHost.exe is read-only. Download it by hand."
+                    : "this is a build from source, which doesn't update itself."));
             Available = version;
             return;
         }
@@ -76,7 +79,7 @@ public sealed class Updater
             {
                 response.EnsureSuccessStatusCode();
                 await using var file = File.Create(part);
-                await response.Content.CopyToAsync(file, ct);
+                await CopyAsync(response.Content, file, progress, ct);
             }
             if (!await HasHashAsync(part, sha256, ct))
             {
@@ -87,7 +90,7 @@ public sealed class Updater
         }
         _staged = staged;
         Available = version;
-        log.Report($"AC Host {version} is ready. It is installed when you close AC Host.");
+        log.Report($"AC Host {version} is downloaded and ready to install.");
     }
 
     /// <summary>
@@ -134,6 +137,24 @@ public sealed class Updater
             }
             // The old version may need a moment to exit.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await Task.Delay(2000); }
+        }
+    }
+
+    private static async Task CopyAsync(HttpContent from, Stream to, IProgress<double>? progress, CancellationToken ct)
+    {
+        await using var source = await from.ReadAsStreamAsync(ct);
+        var total = from.Headers.ContentLength ?? 0;
+        var buffer = new byte[128 * 1024];
+        long done = 0;
+        var shown = 0;
+        int read;
+        while ((read = await source.ReadAsync(buffer, ct)) > 0)
+        {
+            await to.WriteAsync(buffer.AsMemory(0, read), ct);
+            done += read;
+            // Once per percent is enough for the button.
+            if (total > 0 && (int)(done * 100 / total) is var percent && percent > shown)
+                progress?.Report((shown = percent) / 100.0);
         }
     }
 

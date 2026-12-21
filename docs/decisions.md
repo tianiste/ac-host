@@ -4,6 +4,20 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-21: New window layout and an update button
+
+- **Context:** The owner asked for a redesign and an update button. Setup was squeezed into the
+  narrow side while most of the window stayed empty, the offline state was shown four times, and
+  updates could only be waited for.
+- **Chosen:** Setup gets the wide side, with the picked track large and the cars as a photo grid. A
+  side panel always shows the status and the main button, with the join code and drivers below it. The
+  log is one line along the bottom and opens over the full width. Amber is only used for what to press
+  next and what needs attention.
+- **Car grid:** WPF has no virtualizing wrap panel, so the list shows rows of cars (`MainWindow.Cars.cs`)
+  and only builds the rows in view.
+- **Update button:** always at the top. It checks also with automatic updates off, and then installs
+  only when **Restart to update** is pressed. A build from source only opens the download page.
+
 ## 2026-12-21: Ask before hosting cars without data.acd
 
 - **Context:** AssettoServer refuses to start when a car has no `data.acd` (packed physics), because

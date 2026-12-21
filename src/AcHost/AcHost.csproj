@@ -12,7 +12,7 @@
     <AssemblyName>AcHost</AssemblyName>
     <!-- Program.cs: the same exe is also the tunnel process -->
     <StartupObject>AcHost.Program</StartupObject>
-    <Version>0.7.1</Version>
+    <Version>0.8.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationIcon>Assets\AcHost.ico</ApplicationIcon>

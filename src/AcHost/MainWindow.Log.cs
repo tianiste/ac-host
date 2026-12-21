@@ -21,15 +21,12 @@ public partial class MainWindow
         SetLogOpen(true);
     }
 
-    /// <summary>The open log takes the driver list's place; there isn't room for both in a small window.</summary>
     private void SetLogOpen(bool open)
     {
         _logOpen = open;
         LogToggle.Content = open ? "Hide log" : "Show log";
         LogBody.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        DriversRow.Height = open ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        LogRow.Height = open ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        ShowDriversCard();
+        LogPeek.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
         // Lines that arrived while it was closed never scrolled it.
         if (open && _log.Count > 0)
             Dispatcher.BeginInvoke(() => LogList.ScrollIntoView(_log[^1]), DispatcherPriority.Loaded);

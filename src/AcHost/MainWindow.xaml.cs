@@ -7,7 +7,6 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -31,7 +30,6 @@ public partial class MainWindow : Window
     private readonly PortMapper _ports = new();
     private readonly DispatcherTimer _joinTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private SavedSettings _saved = new();
-    private ICollectionView? _carView;
     private Mode _mode = Mode.Host;
     private bool _busy, _stopRequested, _hosting, _joined, _starting;
     private bool _confirmingClose, _sessionEnding;
@@ -234,7 +232,7 @@ public partial class MainWindow : Window
 
     // ---------- setup layout ----------
 
-    private const double MinCarListHeight = 160; // about three cars
+    private const double MinCarListHeight = 160; // one row of cars and a bit of the next
 
     /// <summary>
     /// The car list gets whatever the Setup card has left. When that is too little (small window,
@@ -264,12 +262,12 @@ public partial class MainWindow : Window
 
         Highlight(AcPathBox, noFolder);
         TrackFrame.BorderBrush = noTrack ? (Brush)FindResource("Error") : Brushes.Transparent;
-        CarListFrame.BorderBrush = (Brush)FindResource(noCars ? "Error" : "OutlineVariant");
+        CarListFrame.BorderBrush = noCars ? (Brush)FindResource("Error") : Brushes.Transparent;
         Highlight(SlotsBox, badSlots);
         Highlight(MinutesBox, badMinutes);
 
         // Opens when something in there goes wrong; the user can close it again.
-        var advancedInvalid = noFolder || badSlots || badMinutes;
+        var advancedInvalid = noFolder;
         if (advancedInvalid && !_advancedInvalid) AdvancedToggle.IsChecked = true;
         _advancedInvalid = advancedInvalid;
 
@@ -303,7 +301,7 @@ public partial class MainWindow : Window
 
     private void ShowField(FrameworkElement field)
     {
-        if (field == AcPathBox || field == SlotsBox || field == MinutesBox) AdvancedToggle.IsChecked = true;
+        if (field == AcPathBox) AdvancedToggle.IsChecked = true;
         UpdateLayout(); // a section that just opened has no position to scroll to before this
         field.BringIntoView();
         // Not the others: the focus colour of a text box would hide its red border.
@@ -335,16 +333,13 @@ public partial class MainWindow : Window
                 _cars.Add(item);
             }
             _carsChanged = false;
-            _carView = CollectionViewSource.GetDefaultView(_cars);
-            _carView.Filter = FilterCar;
-            CarList.ItemsSource = _carView;
-
             TrackCombo.ItemsSource = tracks;
             SelectTrack(_saved.TrackId, _saved.TrackLayout);
 
             AppendLog($"Found {cars.Count} cars and {tracks.Count} track layouts.");
             UpdateCarCount();
             _contentShown = true;
+            RefreshCars();
             SaveSetup(); // remembers the folder
         }
         catch (Exception ex)
@@ -377,65 +372,48 @@ public partial class MainWindow : Window
         await LoadContentAsync(dialog.FolderName);
     }
 
-    private bool FilterCar(object o)
+    private bool FilterCar(CarItem c)
     {
-        var c = (CarItem)o;
         if (SelectedOnlyCheck.IsChecked == true && !c.IsSelected) return false;
         var q = CarSearchBox.Text.Trim();
         if (q.Length == 0) return true;
         return c.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || c.Id.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void CarSearchBox_TextChanged(object sender, TextChangedEventArgs e) => _carView?.Refresh();
+    private void CarSearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshCars();
     // A car unticked while only selected ones are shown stays until the filter changes, so it can be ticked again.
-    private void SelectedOnly_Changed(object sender, RoutedEventArgs e) => _carView?.Refresh();
+    private void SelectedOnly_Changed(object sender, RoutedEventArgs e) => RefreshCars();
     private void Car_Toggled(object sender, RoutedEventArgs e) => UpdateCarCount();
 
     private void ClearCars_Click(object sender, RoutedEventArgs e)
     {
         foreach (var c in _cars.Where(c => c.IsSelected).ToList()) c.IsSelected = false;
         UpdateCarCount(); // rows scrolled out of sight don't raise Car_Toggled
-        _carView?.Refresh();
+        RefreshCars();
     }
 
     private void UpdateCarCount()
     {
         var n = _cars.Count(c => c.IsSelected);
         CarCountText.Text = n == 0 ? "none selected" : $"{n} selected";
-        UpdateHeader();
+        UpdateModShareSummary();
         CheckSetup();
     }
 
     private void TrackCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         SlotsLabel.Text = TrackCombo.SelectedItem is TrackInfo { Pitboxes: { } p }
-            ? $"Player slots (track max {p})"
+            ? $"Slots (max {p})"
             : "Player slots";
-        UpdateHeader();
+        UpdateModShareSummary();
         SetupChanged();
         CheckSetup();
     }
 
-    private void Header_Changed(object sender, TextChangedEventArgs e)
+    private void ServerName_Changed(object sender, TextChangedEventArgs e)
     {
-        UpdateHeader();
-        SetupChanged();
-    }
-
-    private void UpdateHeader()
-    {
-        if (_mode == Mode.Join)
-        {
-            HeaderTitle.Text = "JOIN A FRIEND";
-            HeaderTag.Text = "VIA BUILT-IN TUNNEL";
-            return;
-        }
-        var name = ServerNameBox.Text.Trim();
-        HeaderTitle.Text = (name.Length > 0 ? name : "My Server").ToUpperInvariant();
-        var track = TrackCombo.SelectedItem is TrackInfo t ? t.Name.ToUpperInvariant() : "NO TRACK";
-        var cars = _cars.Count(c => c.IsSelected);
-        HeaderTag.Text = $"{track} // {cars} CAR{(cars == 1 ? "" : "S")}";
         UpdateModShareSummary();
+        SetupChanged();
     }
 
     // ---------- modes ----------
@@ -460,13 +438,9 @@ public partial class MainWindow : Window
         JoinCard.Visibility = host ? Visibility.Collapsed : Visibility.Visible;
         ShareCard.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
         ServerCard.Visibility = host ? Visibility.Collapsed : Visibility.Visible;
-        PresetsButton.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
         OpenFolderButton.Visibility = host ? Visibility.Visible : Visibility.Collapsed;
         LogTitle.Text = host ? "SERVER LOG" : "TUNNEL LOG";
-        LogEmptyText.Text = host
-            ? "AssettoServer is not running. Console output will stream here once started."
-            : "Not connected. Tunnel messages will stream here.";
-        UpdateHeader();
+        UpdateModShareSummary();
         if (host) SetHostState(_hosting ? HostState.Running : HostState.Offline);
         else SetJoinState(_joined ? JoinState.Connected : JoinState.Idle);
     }
@@ -521,12 +495,10 @@ public partial class MainWindow : Window
     private enum HostState { Offline, Starting, Running }
     private enum JoinState { Idle, Connecting, Connected }
 
-    private void SetStatus(string dot, string title, string tag, string tagBrush, string detail)
+    private void SetStatus(string dot, string title, string detail)
     {
         StatusDot.Fill = (Brush)FindResource(dot);
         StatusText.Text = title;
-        StatusTag.Text = tag;
-        StatusTag.Foreground = (Brush)FindResource(tagBrush);
         StatusDetail.Text = detail;
     }
 
@@ -544,24 +516,20 @@ public partial class MainWindow : Window
         switch (state)
         {
             case HostState.Offline:
-                SetStatus("Outline", "SERVER OFFLINE", "IDLE", "OnSurfaceVariant",
-                    detail ?? "Set up your server on the left, then press Start.");
+                SetStatus("Outline", "SERVER OFFLINE",
+                    detail ?? "Pick a track and cars, then press Start.");
                 SetMainButton(false, "", "Start");
                 ShareRunning.Visibility = Visibility.Collapsed;
                 ShareEmpty.Visibility = Visibility.Visible;
                 JoinSelfButton.Visibility = Visibility.Collapsed;
-                LogBadge.Text = "OFFLINE";
-                LogBadge.Foreground = (Brush)FindResource("OnSurfaceVariant");
                 break;
             case HostState.Starting:
-                SetStatus("Primary", "STARTING", "BOOT", "Primary", detail ?? "Starting...");
+                SetStatus("Primary", "STARTING", detail ?? "Starting...");
                 SetMainButton(false, "", "Start", enabled: false);
-                LogBadge.Text = "LIVE";
-                LogBadge.Foreground = (Brush)FindResource("Secondary");
                 break;
             case HostState.Running:
                 var friends = _tunnel.FriendCount;
-                SetStatus("Secondary", "SERVER RUNNING", "ONLINE", "Secondary", detail ?? (_tunnel.IsHosting && !_tunnel.IsReady
+                SetStatus("Secondary", "SERVER RUNNING", detail ?? (_tunnel.IsHosting && !_tunnel.IsReady
                     ? "The join code isn't working right now. Starting the built-in tunnel again..."
                     : friends > 0
                     ? $"{friends} friend{(friends == 1 ? "" : "s")} connected through the tunnel."
@@ -570,12 +538,9 @@ public partial class MainWindow : Window
                 ShareRunning.Visibility = Visibility.Visible;
                 ShareEmpty.Visibility = Visibility.Collapsed;
                 JoinSelfButton.Visibility = Visibility.Visible;
-                LogBadge.Text = "LIVE";
-                LogBadge.Foreground = (Brush)FindResource("Secondary");
                 break;
         }
         if (state == HostState.Starting && _cancel is not null) ShowCancelButton();
-        ShareStartButton.IsEnabled = state == HostState.Offline;
         CheckSetup();
     }
 
@@ -589,30 +554,24 @@ public partial class MainWindow : Window
         switch (state)
         {
             case JoinState.Idle:
-                SetStatus("Outline", "NOT CONNECTED", "IDLE", "OnSurfaceVariant",
+                SetStatus("Outline", "NOT CONNECTED",
                     detail ?? "Paste a join code, then press Connect.");
                 SetMainButton(false, "", "Connect");
                 ServerInfoPanel.Visibility = Visibility.Collapsed;
                 ServerEmpty.Visibility = Visibility.Visible;
                 OpenCmButton.Visibility = Visibility.Collapsed;
-                LogBadge.Text = "OFFLINE";
-                LogBadge.Foreground = (Brush)FindResource("OnSurfaceVariant");
                 break;
             case JoinState.Connecting:
-                SetStatus("Primary", "CONNECTING", "TUNNEL", "Primary", detail ?? "Connecting...");
+                SetStatus("Primary", "CONNECTING", detail ?? "Connecting...");
                 SetMainButton(false, "", "Connect", enabled: false);
-                LogBadge.Text = "LIVE";
-                LogBadge.Foreground = (Brush)FindResource("Secondary");
                 break;
             case JoinState.Connected:
-                SetStatus("Secondary", "CONNECTED", "ONLINE", "Secondary",
+                SetStatus("Secondary", "CONNECTED",
                     detail ?? "Connected through the built-in tunnel.");
                 SetMainButton(true, "", "Disconnect");
                 ServerInfoPanel.Visibility = Visibility.Visible;
                 ServerEmpty.Visibility = Visibility.Collapsed;
                 OpenCmButton.Visibility = Visibility.Visible;
-                LogBadge.Text = "LIVE";
-                LogBadge.Foreground = (Brush)FindResource("Secondary");
                 break;
         }
         if (state == JoinState.Connecting && _cancel is not null) ShowCancelButton();
@@ -773,7 +732,7 @@ public partial class MainWindow : Window
         if (answer != MessageBoxResult.No) return null;
         foreach (var c in unpacked) c.IsSelected = false;
         UpdateCarCount();
-        _carView?.Refresh();
+        RefreshCars();
         AppendLog($"Taken off the car list (no data.acd): {string.Join(", ", unpacked.Select(c => c.Name))}.");
         return false;
     }
@@ -1289,7 +1248,7 @@ public partial class MainWindow : Window
         SelectTrack(p.TrackId, p.TrackLayout);
         var wanted = new HashSet<string>(p.CarIds, StringComparer.OrdinalIgnoreCase);
         foreach (var c in _cars) c.IsSelected = wanted.Contains(c.Id);
-        _carView?.Refresh(); // for "Selected only"
+        RefreshCars(); // for "Selected only"
         var missing = p.CarIds.Count(id => _cars.All(c => !string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)));
         if (missing > 0) AppendLog($"{missing} car(s) from this preset are not installed any more.");
         if (TrackCombo.SelectedItem is null) AppendLog($"The preset's track ({p.TrackName}) is not installed.");
@@ -1370,6 +1329,7 @@ public partial class MainWindow : Window
     private void AppendLog(string line, bool fromServer = false)
     {
         _log.Add(LogLine.Parse(line, fromServer));
+        LogPeek.Text = _log[^1].Message.Split('\n')[0];
         while (_log.Count > 1500) _log.RemoveAt(0);
         LogEmpty.Visibility = Visibility.Collapsed;
         LogList.ScrollIntoView(_log[^1]);

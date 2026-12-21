@@ -33,8 +33,9 @@ AC Host uses the [SignPath Foundation](https://signpath.org) for free code signi
 (application in progress). See the [Code signing policy](CODE_SIGNING_POLICY.md).
 
 AC Host keeps itself up to date: it downloads new releases from GitHub in the background and installs
-them when you close it, or right away with **Restart to update** at the top. To turn this off, untick
-**Update AC Host automatically** under **Advanced**. Versions up to 0.7.1 can't do this yet: download
+them when you close it, or right away with **Restart to update** at the top. **Check for updates** in the
+same place looks for a new version now. To turn the automatic updates off, untick
+**Update AC Host automatically** under **Advanced**; the button keeps working. Versions up to 0.7.1 can't do this yet: download
 the next release by hand once.
 
 Your friends download the same exe to join. To remove AC Host completely, see the uninstall
@@ -45,8 +46,8 @@ steps in the [code signing policy](CODE_SIGNING_POLICY.md#changes-to-your-pc-and
 **1. Set up.** AC Host finds your Assetto Corsa folder through Steam and lists your cars and tracks,
 mods included. If it can't find the game, **Advanced** opens by itself: press **Browse** there and
 pick the `assettocorsa` folder. Then pick a **Track**, tick the **Cars** you want and, if you like,
-set a server name and a password. Player slots, session length and the **Built-in tunnel** (leave it
-ticked) are under **Advanced**. In a long car list, **Selected only** shows just the ticked cars and
+set a server name, a password, the player slots and the session length. The **Built-in tunnel** (leave
+it ticked) is under **Advanced**. With many cars, type in the filter; **Selected only** shows just the ticked cars and
 **Clear** unticks them all.
 
 **2. Press Start.** The first time, AC Host downloads the server (AssettoServer). Windows then asks
@@ -75,14 +76,14 @@ While the server runs, **Drivers** lists who is on it and which car they're in.
 
 ### Presets
 
-Press **Track presets** to save the current track, cars and session under a name, and load it again
+Press **Track presets** above the track to save the current track, cars and session under a name, and load it again
 in one click later.
 
 ![Track and session presets](docs/images/presets.png)
 
 ### Share mods with friends who don't have them
 
-Press **Share mods** in Setup. The easiest way is **one pack, one link**:
+Press **Share mods** under **Cars**. The easiest way is **one pack, one link**:
 
 1. Press **Make a pack...** and save the zip. AC Host puts the track and every modded car you
    picked in it, laid out the way Content Manager installs them.
@@ -179,7 +180,7 @@ If the router doesn't open the ports, the **Internet** row (under **Other ways t
 | Friend: "Port 8082 is in use, so mods the host shares can't be downloaded" | Another program uses port `8082` on the friend's PC | Close that program and connect again. Joining itself still works. |
 | Friend can't join while hosting their own server | Joining uses local ports `9600` and `8081` | Stop the other server first |
 
-Press **Show log** at the bottom of the window to see each step. It opens by itself when
+The bottom of the window shows the latest message; press **Show log** to see each step. The log opens by itself when
 something fails, with the reason in it.
 
 ## FAQ

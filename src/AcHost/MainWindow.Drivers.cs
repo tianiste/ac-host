@@ -32,7 +32,7 @@ public partial class MainWindow
     }
 
     private void ShowDriversCard() =>
-        DriversCard.Visibility = _driverPoll is not null && !_logOpen ? Visibility.Visible : Visibility.Collapsed;
+        DriversCard.Visibility = _driverPoll is not null ? Visibility.Visible : Visibility.Collapsed;
 
     private async Task PollDriversAsync(int httpPort, CancellationToken ct)
     {
@@ -59,17 +59,16 @@ public partial class MainWindow
         DriverCountText.Text = $"{list.Drivers.Count} / {list.Slots}";
         DriverCountTag.Visibility = Visibility.Visible;
         var rows = list.Drivers.Select(d => new DriverRow(d.Name ?? "Name unknown", CarName(d.CarId))).ToList();
-        // Rebinding on every poll would jump the scroll position back to the top.
         if (!rows.SequenceEqual(_driverRows)) DriverList.ItemsSource = _driverRows = rows;
-        DriverScroll.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        DriversMessage.Text = "No one has joined yet";
+        DriverList.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DriversMessage.Text = "No one has joined yet.";
         DriversMessage.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowDriversMessage(string message)
     {
         DriverCountTag.Visibility = Visibility.Collapsed;
-        DriverScroll.Visibility = Visibility.Collapsed;
+        DriverList.Visibility = Visibility.Collapsed;
         DriversMessage.Text = message;
         DriversMessage.Visibility = Visibility.Visible;
     }
