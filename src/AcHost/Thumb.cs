@@ -9,12 +9,12 @@ namespace AcHost;
 /// <summary>
 /// Loads a small preview of an image file into an <see cref="Image"/> without blocking the UI:
 /// <c>&lt;Image local:Thumb.Path="{Binding Preview}"/&gt;</c>.
-/// Decoding is done once per file on a worker thread, at thumbnail size, and cached.
+/// Decoding is done once per file on a worker thread, at the size it is shown, and cached.
 /// </summary>
 public static class Thumb
 {
-    // Wide enough for the largest thumbnail in the UI (96 DIP) at 200% display scaling.
-    private const int DecodeWidth = 192;
+    // Wide enough for the largest preview in the UI, before display scaling.
+    private const int Width = 240;
 
     // Touched only on the UI thread; holds the task so concurrent requests share one decode.
     private static readonly Dictionary<string, Task<ImageSource?>> Cache = new(StringComparer.OrdinalIgnoreCase);
@@ -33,7 +33,8 @@ public static class Thumb
 
         if (!Cache.TryGetValue(path, out var task))
         {
-            task = Task.Run(() => Decode(path));
+            var width = (int)(Width * Math.Min(VisualTreeHelper.GetDpi(image).DpiScaleX, 2));
+            task = Task.Run(() => Decode(path, width));
             Cache[path] = task;
         }
         var source = await task;
@@ -42,7 +43,7 @@ public static class Thumb
             image.Source = source;
     }
 
-    private static ImageSource? Decode(string path)
+    private static ImageSource? Decode(string path, int width)
     {
         try
         {
@@ -51,7 +52,7 @@ public static class Thumb
             bmp.UriSource = new Uri(path, UriKind.Absolute);
             bmp.CacheOption = BitmapCacheOption.OnLoad; // read fully now so the file is not kept open
             bmp.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-            bmp.DecodePixelWidth = DecodeWidth;
+            bmp.DecodePixelWidth = width;
             bmp.EndInit();
             bmp.Freeze();
             return bmp;
