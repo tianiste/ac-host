@@ -4,6 +4,22 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-21: Automatic updates from GitHub releases
+
+- **Context:** The owner asked for AC Host to update itself when a new release is on GitHub. It is a
+  single exe that people put anywhere, without an installer.
+- **Options:**
+  1. An update framework (Velopack): needs an installer and other release files.
+  2. Own updater: download `AcHost.exe` from the latest release and swap it.
+- **Used:** 2, as the release stays one exe and the workflow doesn't change.
+- **How:** `Updater.cs` asks GitHub's API at launch and every 6 hours, downloads to
+  `%LOCALAPPDATA%\AcHost\update` and checks the SHA-256 GitHub reports. The swap happens on exit only,
+  after the tunnel has stopped, so hosting is never interrupted and the tunnel process can't be
+  restarted as another version. A running exe can't be overwritten but can be renamed, so the old one
+  becomes `AcHost.exe.old` and is deleted at the next launch.
+- **Consequences:** Every published release reaches everyone. Users of 0.7.1 and older need one more
+  manual download.
+
 ## 2026-12-14: Tunnel crash fixed, tunnel in its own process
 
 - **Context:** AC Host 0.7.0 crashed (access violation in libzt.dll) a minute after a friend joined

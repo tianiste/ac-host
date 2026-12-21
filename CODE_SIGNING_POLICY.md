@@ -29,6 +29,7 @@ the features you use:
 | When | Connects to | What is sent |
 |------|-------------|--------------|
 | First **Start** | GitHub (`github.com`) | A download request for the [AssettoServer](https://github.com/compujuckel/AssettoServer) release it runs |
+| At launch and every 6 hours, unless **Update AC Host automatically** is off | GitHub (`api.github.com`, `github.com`) | A request for the latest AC Host release, with your AC Host version, and its download if it is newer |
 | While AC Host is open | ZeroTier's public root servers, and the PCs of people you play with | The built-in tunnel's node ID (your join code) and your IP address, as needed to connect peers. See [ZeroTier](https://www.zerotier.com). |
 | Friends | Friends in your list, and people whose server you join or who join yours | Your Assetto Corsa online name, and while you host: your server name and track |
 | **Start** (hosting) | Your own router (UPnP) | A request to open ports 9600 and 8081 to this PC, removed again on **Stop** |
@@ -37,8 +38,10 @@ the features you use:
 ## Changes to your PC and how to remove them
 
 - **Files:** everything AC Host writes is in `%LOCALAPPDATA%\AcHost` (settings, the downloaded
-  server, the tunnel identity, crash logs in `logs`, zips of mods shared by version 0.5.0 in `shared`). Nothing is written to the Assetto Corsa folder; the server only
+  server, the tunnel identity, downloaded updates in `update`, crash logs in `logs`, zips of mods shared by version 0.5.0 in `shared`). Nothing is written to the Assetto Corsa folder; the server only
   links to its `content` folder.
+- **Updates:** a new version replaces `AcHost.exe` where it is. The previous one stays next to it as
+  `AcHost.exe.old` until the next launch.
 - **Firewall:** the first **Start** adds an inbound Windows Firewall rule named
   `AC Host - AssettoServer`, after Windows asks for permission.
 - **Router:** port mappings made with UPnP are removed when you press **Stop** or close AC Host.

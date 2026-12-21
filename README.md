@@ -32,6 +32,11 @@ router's ports are closed. AC Host is for the original Assetto Corsa with Conten
 AC Host uses the [SignPath Foundation](https://signpath.org) for free code signing of its releases
 (application in progress). See the [Code signing policy](CODE_SIGNING_POLICY.md).
 
+AC Host keeps itself up to date: it downloads new releases from GitHub in the background and installs
+them when you close it, or right away with **Restart to update** at the top. To turn this off, untick
+**Update AC Host automatically** under **Advanced**. Versions up to 0.7.1 can't do this yet: download
+the next release by hand once.
+
 Your friends download the same exe to join. To remove AC Host completely, see the uninstall
 steps in the [code signing policy](CODE_SIGNING_POLICY.md#changes-to-your-pc-and-how-to-remove-them).
 
@@ -251,7 +256,8 @@ git push origin v0.2.0
 ```
 
 The workflow checks that the tag matches `<Version>`, builds `AcHost.exe` and attaches it with a
-SHA-256 checksum to a new GitHub release. When SignPath signing is set up (the
+SHA-256 checksum to a new GitHub release. Every AC Host with automatic updates on then installs it,
+so only publish what everyone should get; pre-releases are ignored. When SignPath signing is set up (the
 `SIGNPATH_API_TOKEN` secret exists), the exe is signed before it is attached; each release then
 waits for the signing request to be approved on SignPath.
 

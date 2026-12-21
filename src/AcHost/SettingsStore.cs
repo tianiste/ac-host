@@ -32,6 +32,8 @@ public sealed class SavedSettings
     public List<FriendRecord> Friends { get; set; } = new();
     /// <summary>Keep running in the tray after closing the window, so friends can invite us.</summary>
     public bool StayInTray { get; set; }
+    /// <summary>Download new releases from GitHub and install them on exit.</summary>
+    public bool AutoUpdate { get; set; } = true;
     /// <summary>The window was last in Join mode, not Host.</summary>
     public bool JoinMode { get; set; }
     public string? AcPath { get; set; }
