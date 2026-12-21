@@ -17,6 +17,7 @@ limitation when it is found; remove it when it is fixed.
 | The join code does not carry the password | Friends who join with the code type the password on the Join screen (it is in the "Copy invite" text) | The code is the tunnel node id only | 2026-12-08 |
 | Mods can't be shared straight from the host's PC | The host has to upload each mod and paste a download link in **Share mods** | Switched off when libzt's TCP crashed AC Host. The cause is fixed in 0.7.1, so it can come back after a test with a real mod. | 2026-12-10 |
 | A mod pack's link is given for each mod in it | A friend missing several mods may download the whole pack more than once if Content Manager installs them one by one. Dragging the pack onto Content Manager installs everything at once. | content.json has one link per car and for the track, no pack entry. Not tested with Content Manager yet. | 2026-12-10 |
+| Physics of cars without `data.acd` are not checked | If the host allows such a car, players can drive it with changed physics | AssettoServer only checks `data.acd` | 2026-12-21 |
 | Kunos content is recognised by id | A mod that uses a `ks_` id, or a launch car's id, can't be shared | No reliable marker in the files; Kunos ui files have no author | 2026-12-09 |
 | No public IP shown when UPnP fails | People who forward ports by hand must look up their IP themselves | Would need an external IP lookup service | 2026-12-08 |
 | Practice session only | No qualifying or race sessions | v1 scope | 2026-12-08 |

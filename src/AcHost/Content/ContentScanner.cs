@@ -49,6 +49,11 @@ public static class ContentScanner
         return cars.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    /// <summary>True when the car's physics are packed in data.acd. Some mods only have an unpacked data
+    /// folder; AssettoServer refuses to start with those unless its check is off.</summary>
+    public static bool HasPackedData(string acPath, string carId) =>
+        File.Exists(Path.Combine(acPath, "content", "cars", carId, "data.acd"));
+
     public static List<TrackInfo> ScanTracks(string acPath)
     {
         var tracks = new List<TrackInfo>();

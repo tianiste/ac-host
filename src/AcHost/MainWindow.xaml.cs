@@ -620,6 +620,8 @@ public partial class MainWindow : Window
     private async Task StartHostingAsync()
     {
         if (CheckSetup() is { } unfinished) { ShowField(unfinished); return; }
+        if (AskAboutUnpackedCars() is not { } allowUnpacked) return;
+        if (CheckSetup() is { } noCarsLeft) { ShowField(noCarsLeft); return; }
         var track = (TrackInfo)TrackCombo.SelectedItem;
         var cars = _cars.Where(c => c.IsSelected).Select(c => c.Car).ToList();
         var slots = int.Parse(SlotsBox.Text);
@@ -653,6 +655,9 @@ public partial class MainWindow : Window
             ct.ThrowIfCancellationRequested();
             ServerInstall.LinkContent(_saved.AcPath);
             ConfigWriter.Write(ServerInstall.CfgDir, host, track, cars);
+            ConfigWriter.AllowMissingCarData(ServerInstall.CfgDir, allowUnpacked);
+            if (allowUnpacked)
+                AppendLog("Cars without data.acd are allowed this time. The server can't check their physics.");
             var shared = ContentShare.WriteManifest(ServerInstall.CfgDir, _saved.AcPath, track, cars, _saved.ModShares,
                 host.ContentPort, servedFromPc: _saved.TunnelEnabled);
             StartContentServer(host, shared);
@@ -729,6 +734,44 @@ public partial class MainWindow : Window
             SetBusy(false);
             CheckSetup();
         }
+    }
+
+    /// <summary>
+    /// AssettoServer stops at startup when a car has no data.acd, so ask first what to do with such cars.
+    /// </summary>
+    /// <returns>Whether to allow them, or null when the user cancelled.</returns>
+    private bool? AskAboutUnpackedCars()
+    {
+        var unpacked = _cars.Where(c => c.IsSelected && !ContentScanner.HasPackedData(AcPathBox.Text, c.Id)).ToList();
+        if (unpacked.Count == 0) return false;
+
+        var names = string.Join("\n", unpacked.Take(10).Select(c => $"  \u2022 {c.Name} ({c.Id})"));
+        if (unpacked.Count > 10) names += $"\n  and {unpacked.Count - 10} more";
+        var one = unpacked.Count == 1;
+        var text = $"{(one ? "This car has" : "These cars have")} no data.acd file, so the server can't check that " +
+            $"everyone uses the same physics:\n\n{names}\n\n" +
+            $"Allow {(one ? "it" : "them")} anyway? Players could then drive {(one ? "it" : "them")} with changed physics. " +
+            "That is usually fine with friends.\n\n" +
+            $"Yes: start with {(one ? "this car" : "these cars")}\n" +
+            $"No: take {(one ? "it" : "them")} off the list and start without {(one ? "it" : "them")}\n" +
+            "Cancel: don't start";
+
+        SetBusy(true); // an invite must not switch to Join meanwhile
+        MessageBoxResult answer;
+        try
+        {
+            answer = MessageBox.Show(this, text, "AC Host", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning,
+                MessageBoxResult.Cancel);
+        }
+        finally { SetBusy(false); }
+
+        if (answer == MessageBoxResult.Yes) return true;
+        if (answer != MessageBoxResult.No) return null;
+        foreach (var c in unpacked) c.IsSelected = false;
+        UpdateCarCount();
+        _carView?.Refresh();
+        AppendLog($"Taken off the car list (no data.acd): {string.Join(", ", unpacked.Select(c => c.Name))}.");
+        return false;
     }
 
     /// <summary>Undoes a start that failed or was cancelled, however far it got.</summary>

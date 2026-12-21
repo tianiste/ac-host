@@ -4,6 +4,17 @@ Why things are the way they are. Architecture decisions are presented to the own
 (options, trade-offs, recommendation) and recorded here once the owner has chosen.
 Newest first.
 
+## 2026-12-21: Ask before hosting cars without data.acd
+
+- **Context:** AssettoServer refuses to start when a car has no `data.acd` (packed physics), because
+  it can't check that everyone uses the same data. Some mods only have an unpacked `data` folder, so
+  one such car stopped the whole server, and the reason was only in the log.
+- **Chosen:** Check the picked cars before starting and ask: allow them for this start, take them
+  off the list, or cancel. Allowing sets `MissingCarChecksums` in `extra_cfg.yml`; the next start
+  without such cars sets it back to `false`. Nothing else in that file is changed.
+- **Verified** against the real AssettoServer v0.0.54 with such a mod: it starts with the setting on,
+  both in an existing `extra_cfg.yml` and in a new one with only that setting, and fails without it.
+
 ## 2026-12-14: Tunnel crash fixed, tunnel in its own process
 
 - **Context:** AC Host 0.7.0 crashed (access violation in libzt.dll) a minute after a friend joined
