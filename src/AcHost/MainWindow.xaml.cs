@@ -99,6 +99,7 @@ public partial class MainWindow : Window
         TunnelCheck.IsChecked = _saved.TunnelEnabled;
         JoinCodeBox.Text = _saved.LastJoinCode ?? "";
         JoinPasswordBox.Text = _saved.LastJoinPassword ?? ""; // after the code: it belongs to that code
+        AutoUpdateCheck.IsChecked = _saved.AutoUpdate;
         _settingsShown = true;
         ShowPresetBadge(_saved.ActivePreset);
         RefreshPresets();
@@ -106,6 +107,7 @@ public partial class MainWindow : Window
         ApplyMode();
         UpdateTray();
         _ = StartFriendsAsync();
+        _ = StartUpdatesAsync();
         _ = _ports.CleanUpLeftoversAsync(TimeSpan.FromSeconds(6));
 
         var acPath = AcInstall.IsAcFolder(_saved.AcPath) ? _saved.AcPath : AcInstall.Find();
@@ -126,10 +128,12 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             _quitting = false; // the next X hides to the tray again
+            _restartForUpdate = false;
             return;
         }
         if (_saveTimer.IsEnabled) SaveSetup(); // a change still waiting to be saved
         _joinTimer.Stop();
+        _updateTimer.Stop();
         _stopRequested = true;
         _server.Stop();
         // Off the UI thread so awaits inside cannot deadlock on this blocked thread.

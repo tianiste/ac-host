@@ -27,4 +27,6 @@ limitation when it is found; remove it when it is fixed.
 | UPnP lease renewal and leftover cleanup not yet tested on a real router | A router that rejects leases in an unexpected way could fail to map | Needs a test on a few routers | 2026-12-08 |
 | The ZeroTier C# wrapper (1.8.4) is buggy and unmaintained | We use only its Node class and native DLL; sockets are our own P/Invoke | See spikes/zerotier | 2026-12-08 |
 | Release exe is 66 MB | Larger download | Self-contained .NET + WPF so friends need nothing installed | 2026-12-08 |
+| Updates are checked against GitHub's checksum, not a signature | Someone who takes over the GitHub account could ship an update to everyone | Releases aren't signed yet; once they are, the updater should check the signature | 2026-12-21 |
+| AC Host in a read-only folder (like Program Files) can't update itself | It shows **Get update**, which opens the download page | It never asks for admin rights for this | 2026-12-21 |
 | Windows only | | WPF | 2026-12-08 |

@@ -201,6 +201,10 @@
                                     <TextBlock Text="Track presets"/>
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="UpdateButton" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Visibility="Collapsed"
+                                    Click="Update_Click">
+                                <TextBlock x:Name="UpdateButtonText" Text="Restart to update"/>
+                            </Button>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -295,6 +299,11 @@
                                                   Checked="TunnelCheck_Changed" Unchecked="TunnelCheck_Changed"
                                                   ToolTip="Friends run AC Host, choose Join and paste your code. Works even when your router's ports are closed.">
                                             <TextBlock TextWrapping="Wrap">Built-in tunnel: friends join with a code, even with closed ports</TextBlock>
+                                        </CheckBox>
+                                        <CheckBox x:Name="AutoUpdateCheck" IsChecked="True" Margin="-8,0,0,0"
+                                                  Checked="AutoUpdate_Changed" Unchecked="AutoUpdate_Changed"
+                                                  ToolTip="New versions are downloaded from GitHub and installed when you close AC Host.">
+                                            <TextBlock TextWrapping="Wrap">Update AC Host automatically</TextBlock>
                                         </CheckBox>
                                     </StackPanel>
 
